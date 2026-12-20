@@ -496,6 +496,15 @@ select{cursor:pointer}
 .rzw-cards.two .rzw-sb .clk{margin-left:0;width:100%}
 .rzw-cards.two .rzw-tv{display:none}
 .rzw-cards.two .rzw-v .ev{margin-left:0}
+.rzw-embed-doc,.rzw-embed-doc body{background:transparent!important;color-scheme:normal}
+.rzw-embed-doc .wrap{padding:0;max-width:none}
+.rzw.embed{min-height:0;background:transparent;border-radius:10px;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.45)}
+.rzw.embed .rzw-top{background:rgba(10,13,17,.82);border-bottom-color:rgba(255,255,255,.08)}
+.rzw.embed .rzw-cards{background:rgba(255,255,255,.08)}
+.rzw.embed .rzw-card{background:rgba(6,8,11,.74)}
+.rzw.embed .rzw-games,.rzw.embed .rzw-hint{background:rgba(10,13,17,.82)}
+.rzw.embed .rzw-row{border-top-color:rgba(255,255,255,.07)}
+.rzw.embed .rzw-sb b,.rzw.embed .rzw-sb .ab{text-shadow:0 1px 2px rgba(0,0,0,.6)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js" crossorigin></script>
@@ -1380,7 +1389,7 @@ function survField(data) {
   return { me, pMe: pWin(me), pot, total, nOf, pWin, nExpWin, vMe: nExpWin > 0 ? pot / nExpWin : 0 };
 }
 // Reload from the network, bypassing any cached copy of the page.
-const hardReload = (tag) => { try { window.location.replace(window.location.pathname + '?v=' + (tag || Date.now())); } catch (e) { window.location.reload(); } };
+const hardReload = (tag) => { try { window.location.replace(window.location.pathname + '?' + (/[?&]overlay=1/.test(window.location.search) ? 'overlay=1&' : '') + 'v=' + (tag || Date.now())); } catch (e) { window.location.reload(); } };
 function deciderOf(b, byId, boxes) {
   const legs = (b.legs || []).filter((l) => l.kind === 'game' && byId[l.game]);
   if (!legs.length) return null;
@@ -3292,25 +3301,29 @@ function rzwBright(img, x0, x1, y0, y1) {
   for (let y = Math.floor(y0 * H); y < Math.min(H, Math.floor(y1 * H)); y++) for (let x = Math.floor(x0 * W); x < Math.min(W, Math.floor(x1 * W)); x++) { const i = (y * W + x) * 4; n++; if (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2] > 170) c++; }
   return n ? c / n : 0;
 }
-function rzwSplitDetect(img) {
+// mask: where the extension's own overlay sits (fractions of the frame); a box mostly under it is unknown
+function rzwSplitDetect(img, mask) {
+  const hidden = (a, b, y0, y1) => !!mask && Math.max(0, Math.min(b, mask.x1) - Math.max(a, mask.x0)) * Math.max(0, Math.min(y1, mask.y1) - Math.max(y0, mask.y0)) > 0.5 * (b - a) * (y1 - y0);
   let best = null;
   for (let yi = 10; yi < 40; yi++) {
     const y0 = yi / 100, y1 = y0 + 0.04;
-    const bx = RZW_SPLIT_BOXES.map(([a, b]) => rzwDom(img, a, b, y0, y1));
-    if (bx.some((x) => !x || x[1] < 0.35)) continue;
+    const bx = RZW_SPLIT_BOXES.map(([a, b]) => (hidden(a, b, y0, y1) ? 'hidden' : rzwDom(img, a, b, y0, y1)));
+    const known = bx.filter((x) => x !== 'hidden');
+    if (known.length < 3 || known.some((x) => !x || x[1] < 0.35)) continue;
     let distinct = 0;
-    for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) if (rzwDist(bx[i][0], bx[j][0]) > 80) distinct++;
-    const gw = RZW_SPLIT_GAPS.map(([a, b]) => rzwBright(img, a, b, y0, y1));
-    if (distinct < 3 || gw.some((w) => w < 0.02 || w > 0.45)) continue;
-    const sc = bx.reduce((t, x) => t + x[1], 0);
-    if (!best || sc > best.sc) best = { sc, y: y0, cols: bx.map((x) => x[0]) };
+    for (let i = 0; i < known.length; i++) for (let j = i + 1; j < known.length; j++) if (rzwDist(known[i][0], known[j][0]) > 80) distinct++;
+    const gw = RZW_SPLIT_GAPS.filter(([a, b]) => !hidden(a, b, y0, y1)).map(([a, b]) => rzwBright(img, a, b, y0, y1));
+    if (distinct < known.length - 1 || !gw.length || gw.some((w) => w < 0.02 || w > 0.45)) continue;
+    const sc = known.reduce((t, x) => t + x[1], 0) / known.length;
+    if (!best || sc > best.sc) best = { sc, y: y0, cols: bx.map((x) => (x === 'hidden' ? null : x[0])) };
   }
   return best;
 }
 // the pair of live games whose teams' colors fit the four boxes best, nudged toward games the bug or captions
 // already point at (the nudge is in the same units as the color distance)
 function rzwSplitGames(cols, games, bonus) {
-  const fit = (t, c) => Math.min.apply(null, String(RZW_COLORS[t] || '777777').split(' ').map((x) => rzwDist(rzwHex(x), c)));
+  // a box under the overlay says nothing, so it counts as a middling fit for every team
+  const fit = (t, c) => (c ? Math.min.apply(null, String(RZW_COLORS[t] || '777777').split(' ').map((x) => rzwDist(rzwHex(x), c))) : 120);
   const one = (g, i) => fit(g.away, cols[2 * i]) + fit(g.home, cols[2 * i + 1]);
   let best = null;
   games.forEach((a) => games.forEach((b) => {
@@ -3434,7 +3447,7 @@ async function rzwDictKick() {
   if (sig === RZW.dictSig && RZW.dict) return;
   RZW.dictSig = sig;
   RZW.dict = rzwDict(teams, RZW.rost || {});
-  if (!RZW.st.stream) return;
+  if (!RZW.st.stream && !RZW.st.embed) return;
   const rost = await rzwRosters(teams);
   if (sig !== RZW.dictSig) return;
   RZW.rost = Object.assign({}, RZW.rost || {}, rost);
@@ -3444,8 +3457,12 @@ async function rzwStep() {
   const s = RZW.st.stream, track = s && s.getVideoTracks()[0];
   if (!track || track.readyState !== 'live') { rzwStopCapture(); return; }
   if (!RZW.dict) await rzwDictKick();
+  await Promise.all([rzwWorker(0), rzwWorker(1), rzwWorker(2)]);
+  await rzwRead(await rzwGrab(track));
+}
+// one frame, from the shared tab or from the extension: the whole frame, the score-bug strips and the split-screen check
+async function rzwRead(bmp) {
   const ws = await Promise.all([rzwWorker(0), rzwWorker(1), rzwWorker(2)]);
-  const bmp = await rzwGrab(track);
   const strips = rzwStrips(bmp);
   const W = Math.min(1400, bmp.width), H = Math.max(1, Math.round(bmp.height * W / bmp.width));
   const cv = new OffscreenCanvas(W, H), cx = cv.getContext('2d');
@@ -3460,8 +3477,10 @@ async function rzwStep() {
   RZW.darkN = lum / (thumb.data.length / 16) < 6 ? RZW.darkN + 1 : 0;
   const [r0, r1, r2] = await Promise.all([ws[0].recognize(cv, {}, { blocks: true }), ws[1].recognize(strips[0], {}, { text: true }), ws[2].recognize(strips[1], {}, { text: true })]);
   const now = Date.now();
-  const split = rzwSplitDetect(thumb);
-  rzwIngest(rzwLines(r0.data, H, now, RZW.mem), now, [(r1.data && r1.data.text) || '', (r2.data && r2.data.text) || ''], split);
+  const split = rzwSplitDetect(thumb, RZW.mem.mask);
+  // captions the extension read from YouTube TV's page itself: exact text, no OCR
+  const cc = (RZW.cc || []).map((text) => ({ text, conf: 95, y0: 0.5, y1: 0.55 }));
+  rzwIngest(rzwLines(r0.data, H, now, RZW.mem).concat(cc), now, [(r1.data && r1.data.text) || '', (r2.data && r2.data.text) || ''], split);
 }
 function rzwIngest(lines, now, stripTexts, split) {
   const st = RZW.st, games = ((RZW.data && RZW.data.games) || []).filter((g) => g.status === 'live');
@@ -3578,7 +3597,7 @@ function rzwPick(st, analyses) {
   analyses.forEach((a) => { byId[a.g.id] = a; });
   const live = (id) => byId[id] && byId[id].g.status === 'live';
   if (st.peek && live(st.peek)) return { list: [byId[st.peek]], why: 'peek' };
-  if (st.stream && st.split && st.split.some(live)) return { list: st.split.filter(live).map((id) => byId[id]), why: 'split' };
+  if ((st.stream || st.embed) && st.split && st.split.some(live)) return { list: st.split.filter(live).map((id) => byId[id]), why: 'split' };
   if (st.cur && live(st.cur)) return { list: [byId[st.cur]], why: Date.now() - st.heardAt < 75000 ? 'screen' : 'stale' };
   const all = analyses.filter((a) => a.g.status === 'live');
   const lev = (a) => (a.lev != null ? a.lev : a.score);
@@ -3623,22 +3642,23 @@ function RZOverlay({ data, analyses, st, inline }) {
   useEffect(() => { const w = rzwPipOpen() && !inline ? RZW.st.pip : window; const t = w.setInterval(() => setTick((n) => n + 1), 5000); return () => { try { w.clearInterval(t); } catch (e) { /* window gone */ } }; }, [st.pip]);
   const pick = rzwPick(st, analyses), list = pick ? pick.list : [];
   const live = analyses.filter((x) => x.g.status === 'live').sort((x, y) => (rzWhen(x.g) - rzWhen(y.g)) || (x.g.id < y.g.id ? -1 : 1));
-  const reading = !!st.stream;
+  const reading = !!st.stream || (!!st.embed && Date.now() - st.readAt < 15000);
   const heard = (st.why || []).filter((k) => typeof k === 'string' && k).map((k) => (/^score/.test(k) ? k : k.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase())));
   const label = !list.length ? 'No live games' : pick.why === 'peek' ? 'You picked' : pick.why === 'split' ? 'Split screen' : pick.why === 'screen' ? 'On screen' : pick.why === 'stale' ? 'Last on screen' : reading ? 'Watching' : 'Not reading';
-  const sub = !reading ? 'Share your RedZone tab to follow the screen' : !st.ready ? 'Starting the reader\u2026' : pick && pick.why === 'screen' && heard.length ? heard.join(' \u00b7 ') : pick && pick.why === 'guess' ? 'Waiting for a score bug or a name' : pick && pick.why === 'stale' ? 'Nothing read for ' + rzwAgo(st.heardAt).replace(' ago', '') : '';
+  const sub = !reading ? (st.embed ? (st.capErr || 'Waiting for the first frame') : 'Share your RedZone tab to follow the screen') : !st.ready ? 'Starting the reader\u2026' : pick && pick.why === 'screen' && heard.length ? heard.join(' \u00b7 ') : pick && pick.why === 'guess' ? 'Waiting for a score bug or a name' : pick && pick.why === 'stale' ? 'Nothing read for ' + rzwAgo(st.heardAt).replace(' ago', '') : '';
   const hints = [];
   if (st.err) hints.push(st.err);
   if (reading && st.black) hints.push('The shared video comes through black, so only captions can be read. Share the Chrome window instead of the tab.');
-  return h('div.rzw' + (inline ? '.inline' : ''), null,
+  return h('div.rzw' + (inline ? '.inline' : '') + (st.embed ? '.embed' : ''), null,
     h('div.rzw-top', null,
       h('span.rzw-live.' + (!reading ? 'off' : pick && (pick.why === 'screen' || pick.why === 'split') ? 'on' : 'wait'), null, label),
       h('span.rzw-sub', { title: st.strip || '' }, sub),
       st.peek ? h('button.rzw-b', { onClick: rzwFollow, title: 'Go back to the game on screen' }, 'Follow') : null,
       list.length ? h('button.rzw-b' + (more ? '.on' : ''), { onClick: () => setMore(!more), title: 'Every interest, leg by leg' }, more ? 'Less' : 'More') : null,
       h('button.rzw-b' + (games ? '.on' : ''), { onClick: () => setGames(!games), title: 'All live games: tap one to look at it' }, 'Games'),
-      !reading ? h('button.rzw-b.on', { onClick: () => rzwCapture() }, 'Share tab') : null),
-    list.length ? h('div.rzw-cards' + (list.length > 1 ? '.two' : ''), null, list.map((x) => h(RZWCard, { key: x.g.id, a: x, data, more, tv: reading && (st.cur === x.g.id || (st.split || []).indexOf(x.g.id) >= 0) }))) : null,
+      !reading && !st.embed ? h('button.rzw-b.on', { onClick: () => rzwCapture() }, 'Share tab') : null,
+      st.embed ? h('button.rzw-b', { onClick: () => rzwUp({ type: 'rzw-close' }), title: 'Hide the overlay (the extension icon brings it back)' }, '\u00d7') : null),
+    list.length ? h('div.rzw-cards' + (list.length > 1 ? '.two' : ''), null, list.map((x) => h(RZWCard, { key: x.g.id, a: x, data, more, tv: !st.embed && reading && (st.cur === x.g.id || (st.split || []).indexOf(x.g.id) >= 0) }))) : null,
     games && live.length ? h('div.rzw-games', null, live.map((x) => h('button.rzw-g' + (list.some((y) => y.g.id === x.g.id) ? '.sel' : ''), { key: x.g.id, onClick: () => rzwPeek(x.g.id) }, h(Logo, { t: x.g.away, size: 14 }), x.g.away + ' ' + (x.g.awayScore == null ? '' : x.g.awayScore) + '\u2013' + (x.g.homeScore == null ? '' : x.g.homeScore) + ' ' + x.g.home, h(Logo, { t: x.g.home, size: 14 })))) : null,
     hints.map((x, i) => h('div.rzw-hint', { key: i }, x)));
 }
@@ -3672,6 +3692,66 @@ function RZWatchStrip({ data, analyses }) {
     st.strip ? h('div.hint', { title: st.strip }, 'Score bug: ' + (st.recs && st.recs.length ? 'records ' + st.recs.join(', ') : 'no records read') + ' (' + st.strip.slice(0, 110) + ')') : null,
     st.lines && st.lines.length ? h('div.hint', null, 'Captions: ' + st.lines.join(' / ').slice(0, 200)) : null,
     h('div.hint', null, 'It goes by the network\u2019s score bug first (both teams\u2019 records), then RedZone\u2019s split-screen colors, then captions. RedZone\u2019s bottom bar cycles through other games, so it is ignored.'));
+}
+
+// ---------- the extension: RedZone drawn right on the YouTube TV video ----------
+// The Chrome extension puts this page (with ?overlay=1) in a see-through frame over the video. It sends a screenshot of
+// the tab about once a second (with where the overlay itself sits, so it can be blanked out) and the caption text it
+// reads from YouTube TV's page. This page reads each frame like the screen share does and draws only the cards.
+const RZW_EMBED = typeof location !== 'undefined' && /[?&]overlay=1/.test(location.search);
+const rzwUp = (m) => { try { window.parent.postMessage(Object.assign({ rzwUp: 1 }, m), '*'); } catch (e) { /* no parent */ } };
+async function rzwEmbedFrame(m) {
+  if (RZW.busy) return;
+  RZW.busy = true;
+  try {
+    if (!RZW.dict) await rzwDictKick();
+    const blob = await (await fetch(m.url)).blob();
+    let img = await createImageBitmap(blob);
+    RZW.mem.mask = m.mask && m.vw > 0 && m.vh > 0 ? { x0: m.mask.x / m.vw, x1: (m.mask.x + m.mask.w) / m.vw, y0: m.mask.y / m.vh, y1: (m.mask.y + m.mask.h) / m.vh } : null;
+    if (m.mask && m.vw > 0) {
+      const k = img.width / m.vw, c = new OffscreenCanvas(img.width, img.height), x = c.getContext('2d');
+      x.drawImage(img, 0, 0);
+      x.fillStyle = '#000';
+      x.fillRect(Math.floor(m.mask.x * k) - 2, Math.floor(m.mask.y * k) - 2, Math.ceil(m.mask.w * k) + 4, Math.ceil(m.mask.h * k) + 4);
+      img.close();
+      img = c;
+    }
+    RZW.cc = String(m.cc || '').split('\n').map((t) => t.trim()).filter((t) => t.length > 2).slice(-4);
+    await rzwRead(img);
+    if (img.close) img.close();
+  } catch (e) {
+    rzwSet({ err: 'The screen reader hit a snag: ' + String((e && e.message) || e).slice(0, 120) });
+  } finally { RZW.busy = false; }
+}
+function RZEmbed({ data, analyses }) {
+  const st = useRZW();
+  RZW.data = data;
+  useEffect(() => {
+    document.documentElement.classList.add('rzw-embed-doc');
+    rzwSet({ embed: true });
+    const onMsg = (e) => {
+      const m = e.data;
+      if (!m || !m.rzwDown || !/^chrome-extension:/.test(String(e.origin || ''))) return;
+      if (m.type === 'rzw-frame' && m.url) rzwEmbedFrame(m);
+      else if (m.type === 'rzw-caperr') rzwSet({ capErr: String(m.err || '') });
+    };
+    window.addEventListener('message', onMsg);
+    rzwUp({ type: 'rzw-ready' });
+    return () => window.removeEventListener('message', onMsg);
+  }, []);
+  useEffect(() => { rzwDictKick(); }, [data]);
+  // tell the frame how tall the cards are so it fits them, and to widen for a split screen's two games
+  const wide = !!(st.split && st.split.filter(Boolean).length > 1 && !st.peek);
+  RZW.wide = wide;
+  useEffect(() => {
+    const send = () => rzwUp({ type: 'rzw-size', h: Math.ceil(document.body.scrollHeight), wide: RZW.wide });
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(send) : null;
+    if (ro) ro.observe(document.body);
+    send();
+    return () => { if (ro) ro.disconnect(); };
+  }, []);
+  useEffect(() => { rzwUp({ type: 'rzw-size', h: Math.ceil(document.body.scrollHeight), wide }); }, [wide]);
+  return h(RZOverlay, { data, analyses, st });
 }
 
 // ---------- app ----------
@@ -3867,6 +3947,7 @@ function App() {
   const stale = !!liveAt && now - liveAt.getTime() > (view.games.some((g) => g.status === 'live') ? 60000 : 600000);
   const doRefresh = () => { setBusy(true); if (refreshRef.current) refreshRef.current(); if (verCheckRef.current) verCheckRef.current().then((isNew) => { if (isNew) hardReload(newHashRef.current); }); };
   const src = source === 'published' ? 'Updated ' + fmtWhen(data.updatedAt) : source === 'local' ? 'Offline copy from ' + fmtWhen(data.updatedAt) : source === 'none' ? 'No published data found' : '';
+  if (RZW_EMBED) return loaded ? h(Boundary, { k: 'emb' }, h(RZEmbed, { data: view, analyses })) : null;
   const tabs = [['root', 'Rooting guide', 'Guide'], ['redzone', 'RedZone', 'RedZone'], ['bets', 'Bets', 'Bets'], ['pools', 'Pools', 'Pools'], ['advisor', 'Pick advisor', 'Advisor'], ['results', 'Results', 'Results']];
   return h('div.wrap' + (tab === 'redzone' ? '.wide' : ''), null,
     newVer ? h('div.updbar', null, 'The board was updated; it reloads itself when you pause.', h('button.linkbtn', { onClick: () => hardReload(newHashRef.current) }, 'Reload now')) : null,
