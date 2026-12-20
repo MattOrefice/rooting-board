@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Rooting Board on RedZone",
+  "version": "1.0.0",
+  "description": "Draws the Rooting Board's cards on the NFL RedZone video in YouTube TV and follows the game on screen.",
+  "action": {
+    "default_title": "Rooting Board on RedZone: click on the YouTube TV tab to show or hide it",
+    "default_icon": { "16": "icon16.png", "32": "icon32.png", "48": "icon48.png" }
+  },
+  "icons": { "16": "icon16.png", "32": "icon32.png", "48": "icon48.png", "128": "icon128.png" },
+  "background": { "service_worker": "bg.js" },
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["https://tv.youtube.com/*"],
+  "content_scripts": [{ "matches": ["https://tv.youtube.com/*"], "js": ["content.js"], "run_at": "document_idle" }],
+  "web_accessible_resources": [{ "resources": ["overlay.html", "overlay.js"], "matches": ["https://tv.youtube.com/*"] }],
+  "commands": {
+    "_execute_action": { "suggested_key": { "default": "Alt+Shift+R" }, "description": "Show or hide the RedZone overlay" }
+  }
+}
