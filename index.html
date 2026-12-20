@@ -538,6 +538,9 @@ async function fetchLive(season, week) {
       rec.mkt = mkt;
       const bc = (c.broadcasts || [])[0];
       rec.net = uc(bc && bc.names && bc.names[0]);
+      // each team's record coming in ("7-5-1"), which CBS's score bug shows: the RedZone reader matches on it
+      const rs = (t) => { const r = (t.records || []).find((x) => x.type === 'total' || x.name === 'overall'); return r && r.summary ? String(r.summary) : ''; };
+      rec.recA = rs(away); rec.recH = rs(home);
       const sit = c.situation;
       if (status === 'live' && sit) {
         const pid = sit.possession != null ? sit.possession : sit.lastPlay && sit.lastPlay.team ? sit.lastPlay.team.id : null;
@@ -3086,7 +3089,7 @@ function RedZoneTab({ data, analyses }) {
 // games' scores, so it is found and left out on purpose.
 const RZW_CDN = 'https://cdn.jsdelivr.net/npm/';
 const RZW_TJS = RZW_CDN + 'tesseract.js@7.0.0/dist/';
-const RZW_EVERY = 2000, RZW_TAU = 30000, RZW_COOL = 10000;
+const RZW_EVERY = 1000, RZW_TAU = 12000, RZW_COOL = 8000, RZW_CAP = 8;
 const RZW_ESPN_ID = { ATL: 1, BUF: 2, CHI: 3, CIN: 4, CLE: 5, DAL: 6, DEN: 7, DET: 8, GB: 9, TEN: 10, IND: 11, KC: 12, LV: 13, LAR: 14, MIA: 15, MIN: 16, NE: 17, NO: 18, NYG: 19, NYJ: 20, PHI: 21, ARI: 22, PIT: 23, LAC: 24, SF: 25, SEA: 26, TB: 27, WAS: 28, CAR: 29, JAX: 30, BAL: 33, HOU: 34 };
 // what announcers call each team: nickname, city, stadium and slang names
 const RZW_NAMES = {
@@ -3101,8 +3104,6 @@ const RZW_NAMES = {
   WAS: ['COMMANDERS', 'WASHINGTON', 'LANDOVER'],
 };
 const RZW_SHARED = { 'NEW YORK': ['NYG', 'NYJ'], 'LOS ANGELES': ['LAR', 'LAC'], METLIFE: ['NYG', 'NYJ'], MEADOWLANDS: ['NYG', 'NYJ'], SOFI: ['LAR', 'LAC'], INGLEWOOD: ['LAR', 'LAC'] };
-// three-letter codes that are not everyday words (TEN, WAS, SEA and CAR are)
-const RZW_CODES = ['ATL', 'BAL', 'BUF', 'CHI', 'CIN', 'CLE', 'DAL', 'DEN', 'DET', 'HOU', 'JAX', 'MIA', 'NYG', 'NYJ', 'PHI', 'PIT', 'ARI', 'LAR', 'LAC', 'WSH'];
 // last names that are also everyday or football words, or other players' first names, count for little alone (a full name still counts)
 const RZW_WORDS = new Set(('BROWN WHITE GREEN BLACK GRAY GREY YOUNG LOVE HILL KING LONG SHORT BELL HALL WALL BALL FIELD FIELDS PRICE WARD PARK PARKS COOK BAKER MASON HUNT HUNTER RICE BUSH STRONG ' +
   'SMALL GOOD BEST LITTLE LIGHT HOOD WOODS WOOD STONE LANE ROSE MAY CASH GOLD SWEAT HART FOX WOLF BIRD CRANE LAMB SWIFT CHASE BANKS GATES BROOKS RIVERS WATERS HENRY JAMES THOMAS ' +
@@ -3121,7 +3122,6 @@ function rzwDict(teams, rost) {
   const add = (k, t, w) => { if (!k) return; let a = D.get(k); if (!a) { a = []; D.set(k, a); } const e = a.find((x) => x.t === t); if (e) e.w = Math.max(e.w, w); else a.push({ t, w }); };
   teams.forEach((t) => {
     (RZW_NAMES[t] || []).forEach((k) => add(k, t, 3));
-    if (RZW_CODES.indexOf(t === 'WAS' ? 'WSH' : t) >= 0) add(t === 'WAS' ? 'WSH' : t, t, 1);
     ((rost && rost[t]) || []).forEach((p) => {
       const F = rzwNorm(p[0]), L = rzwNorm(p[1]).replace(/ (JR|SR|II|III|IV|V)$/, '');
       if (!L) return;
@@ -3156,6 +3156,44 @@ function rzwScore(lines, games, D, cool, now) {
     }
   });
   return { s, why };
+}
+// Team records ("8-5", "7-5-1") in the network's score bug: CBS shows both teams' records under their scores, and the
+// pair names the game the moment the bug is up. RedZone's own boxes show scores but no records.
+const RZW_REC = /(^|[^\d:.])(\d{1,2}) ?[-\u2013\u2014] ?(\d{1,2})(?: ?[-\u2013\u2014] ?(\d))?(?![\d:])/g;
+// OCR drops a dash now and then ("7-51" for 7-5-1), so a two-digit second number is also tried as losses and ties,
+// and a record the live teams actually have wins
+function rzwRecords(text, known) {
+  const out = [];
+  let m;
+  RZW_REC.lastIndex = 0;
+  while ((m = RZW_REC.exec(String(text || '')))) {
+    const w = +m[2], c = [];
+    if (m[4]) c.push([w, +m[3], +m[4]]);
+    else { c.push([w, +m[3]]); if (m[3].length === 2) c.push([w, +m[3][0], +m[3][1]]); }
+    const ok = c.map((x) => x.join('-')).filter((r, i) => { const n = c[i].reduce((t, v) => t + v, 0); return n >= 5 && n <= 17; });
+    const pick = (known && ok.find((r) => known.indexOf(r) >= 0)) || ok[0];
+    if (pick) out.push(pick);
+  }
+  return out;
+}
+// both of a game's records on screen: that game, if no other live game fits; one record: 4.5, shared by the teams that have it
+function rzwRecScore(recs, games) {
+  const s = {}, why = {}, both = [];
+  if (!recs.length) return { s, why, strong: null };
+  const cnt = {}, teams = {};
+  recs.forEach((r) => { cnt[r] = (cnt[r] || 0) + 1; });
+  games.forEach((g) => [g.lv && g.lv.recA, g.lv && g.lv.recH].forEach((r) => { if (r) teams[r] = (teams[r] || 0) + 1; }));
+  games.forEach((g) => {
+    const ra = g.lv && g.lv.recA, rh = g.lv && g.lv.recH;
+    if (!ra || !rh) return;
+    const need = {};
+    need[ra] = 1; need[rh] = (need[rh] || 0) + 1;
+    if (Object.keys(need).every((r) => (cnt[r] || 0) >= need[r])) { both.push(g.id); s[g.id] = 6; why[g.id] = ['score bug ' + g.away + ' ' + ra + ', ' + g.home + ' ' + rh]; return; }
+    // one record that no other live team has is nearly as good: only a score bug shows records
+    const v = (cnt[ra] ? 4.5 / teams[ra] : 0) + (cnt[rh] ? 4.5 / teams[rh] : 0);
+    if (v) { s[g.id] = v; why[g.id] = ['score bug ' + (cnt[ra] ? g.away + ' ' + ra : g.home + ' ' + rh)]; }
+  });
+  return { s, why, strong: both.length === 1 ? both[0] : null };
 }
 // the text lines worth reading from one OCR pass: confident ones, off RedZone's bar
 function rzwLines(data, H, now, mem) {
@@ -3195,15 +3233,30 @@ async function rzwLoop() {
   if (RZW.st.stream && !RZW.loop) RZW.loop = rzwLater(rzwLoop, Math.max(600, RZW_EVERY - (Date.now() - t0)));
 }
 function rzwScript(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.crossOrigin = 'anonymous'; s.onload = () => res(); s.onerror = () => rej(new Error('could not load ' + src)); document.head.appendChild(s); }); }
-let RZW_WORKER = null;
-async function rzwWorker() {
-  if (!RZW_WORKER) {
-    RZW_WORKER = (async () => {
+const RZW_WORKER = [null, null];
+async function rzwWorker(i) {
+  if (!RZW_WORKER[i]) {
+    RZW_WORKER[i] = (async () => {
       if (!window.Tesseract) await rzwScript(RZW_TJS + 'tesseract.min.js');
-      return window.Tesseract.createWorker('eng', 1, { workerPath: RZW_TJS + 'worker.min.js', corePath: RZW_CDN + 'tesseract.js-core@7.0.0', langPath: RZW_CDN + '@tesseract.js-data/eng@1.0.0/4.0.0_best_int' });
+      const w = await window.Tesseract.createWorker('eng', 1, { workerPath: RZW_TJS + 'worker.min.js', corePath: RZW_CDN + 'tesseract.js-core@7.0.0', langPath: RZW_CDN + '@tesseract.js-data/eng@1.0.0/4.0.0_best_int' });
+      await w.setParameters(Object.assign({ debug_file: '/dev/null' }, i === 1 ? { tessedit_pageseg_mode: '11' } : {}));
+      return w;
     })();
   }
-  try { return await RZW_WORKER; } catch (e) { RZW_WORKER = null; throw e; }
+  try { return await RZW_WORKER[i]; } catch (e) { RZW_WORKER[i] = null; throw e; }
+}
+// the strip where the network's score bug sits, just above RedZone's bar, at up to twice the size
+function rzwStrip(bmp) {
+  // the bug's records sit right on top of RedZone's bar, so the strip runs a little way into the bar
+  const b = RZW.mem.band && Date.now() - RZW.mem.band.t < 180000 ? RZW.mem.band.y : 0.915;
+  const y0 = Math.max(0.4, b - 0.2), y1 = Math.min(1, b + 0.035);
+  const sy = Math.round(y0 * bmp.height), sh = Math.max(8, Math.round((y1 - y0) * bmp.height));
+  const k = Math.min(2.25, 3600 / bmp.width), W = Math.round(bmp.width * k), H = Math.round(sh * k);
+  const c = new OffscreenCanvas(W, H), x = c.getContext('2d');
+  x.filter = 'grayscale(1)';
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(bmp, 0, sy, bmp.width, sh, 0, 0, W, H);
+  return c;
 }
 const rzwTimeout = (p, ms) => Promise.race([p, new Promise((res, rej) => setTimeout(() => rej(new Error('no frame from the shared tab')), ms))]);
 async function rzwGrab(track) {
@@ -3250,8 +3303,9 @@ async function rzwStep() {
   const s = RZW.st.stream, track = s && s.getVideoTracks()[0];
   if (!track || track.readyState !== 'live') { rzwStopCapture(); return; }
   if (!RZW.dict) await rzwDictKick();
-  const worker = await rzwWorker();
+  const [w0, w1] = await Promise.all([rzwWorker(0), rzwWorker(1)]);
   const bmp = await rzwGrab(track);
+  const strip = rzwStrip(bmp);
   const W = Math.min(1400, bmp.width), H = Math.max(1, Math.round(bmp.height * W / bmp.width));
   const cv = new OffscreenCanvas(W, H), cx = cv.getContext('2d');
   cx.filter = 'grayscale(1)';
@@ -3263,27 +3317,41 @@ async function rzwStep() {
   let lum = 0;
   for (let i = 0; i < px.length; i += 4) lum += px[i];
   RZW.darkN = lum / (px.length / 4) < 6 ? RZW.darkN + 1 : 0;
-  const { data } = await worker.recognize(cv, {}, { blocks: true });
+  const [r0, r1] = await Promise.all([w0.recognize(cv, {}, { blocks: true }), w1.recognize(strip, {}, { text: true })]);
   const now = Date.now();
-  rzwIngest(rzwLines(data, H, now, RZW.mem), now);
+  rzwIngest(rzwLines(r0.data, H, now, RZW.mem), now, (r1.data && r1.data.text) || '');
 }
-function rzwIngest(lines, now) {
+function rzwIngest(lines, now, stripText) {
   const st = RZW.st, games = ((RZW.data && RZW.data.games) || []).filter((g) => g.status === 'live');
   const f = RZW.evAt ? Math.exp(-(now - RZW.evAt) / RZW_TAU) : 1, E = {};
   RZW.evAt = now;
   Object.keys(RZW.ev).forEach((k) => { const v = RZW.ev[k] * f; if (v > 0.05 && games.some((g) => g.id === k)) E[k] = v; });
   const { s, why } = rzwScore(lines.map((x) => x.text), games, RZW.dict || new Map(), RZW.cool, now);
-  Object.keys(s).forEach((k) => { E[k] = (E[k] || 0) + s[k]; });
-  RZW.ev = E;
+  Object.keys(s).forEach((k) => { E[k] = Math.min(RZW_CAP, (E[k] || 0) + s[k]); });
+  // the score bug counts only while it's up, on top of what the captions built
+  const known = [];
+  games.forEach((g) => { if (g.lv && g.lv.recA) known.push(g.lv.recA); if (g.lv && g.lv.recH) known.push(g.lv.recH); });
+  const recs = rzwRecords(stripText, known), rb = rzwRecScore(recs, games), B = rb.s;
+  let cur = st.cur && games.some((g) => g.id === st.cur) ? st.cur : null;
+  // the bug for the game on screen just went away: likely a cut, so its caption evidence counts half
+  if (cur && RZW.bugCur === cur && !B[cur] && now - RZW.bugAt > 2500) { if (E[cur]) E[cur] /= 2; RZW.bugCur = null; }
   // a game in the red zone gets a small edge on a close call: that is what RedZone cuts to
   const rz = (gid) => { const g = games.find((x) => x.id === gid); return g && g.lv && g.lv.sit && g.lv.sit.rz ? 0.75 : 0; };
-  let cur = st.cur && games.some((g) => g.id === st.cur) ? st.cur : null;
-  const ids = Object.keys(E).sort((x, y) => (E[y] + rz(y)) - (E[x] + rz(x)));
-  const best = ids[0], bv = best ? E[best] + rz(best) : 0, cv = cur ? (E[cur] || 0) + rz(cur) : 0;
-  const p = { lines: lines.map((x) => x.text).slice(-6), readAt: now, ready: true, err: '', n: st.n + 1, black: RZW.darkN >= 3 };
+  const D = (gid) => (E[gid] || 0) + (B[gid] || 0) + rz(gid);
+  const ids = [...new Set(Object.keys(E).concat(Object.keys(B)))].sort((x, y) => D(y) - D(x));
+  const best = rb.strong || ids[0];
+  const p = { lines: lines.map((x) => x.text).slice(-6), strip: String(stripText || '').replace(/\s+/g, ' ').trim().slice(0, 160), recs, readAt: now, ready: true, err: '', n: st.n + 1, black: RZW.darkN >= 3 };
   if (lines.some((x) => x.text.split(' ').length >= 3)) p.textAt = now;
-  if (best && best !== cur && E[best] >= 2.5 && bv >= cv + 2) { cur = best; p.peek = null; p.heardAt = now; p.why = why[cur] || []; }
-  else if (cur && s[cur]) { p.heardAt = now; p.why = [...new Set((st.why || []).concat(why[cur]))].slice(-4); }
+  if (rb.strong) { RZW.bugCur = rb.strong; RZW.bugAt = now; }
+  const sw = best && best !== cur && (rb.strong ? true : (E[best] || 0) + (B[best] || 0) >= 2.5 && D(best) >= (cur ? D(cur) : 0) + 1);
+  if (sw) {
+    if (cur && E[cur]) E[cur] = Math.min(E[cur], 1);
+    cur = best; p.peek = null; p.heardAt = now; p.why = (rb.why[cur] || []).concat(why[cur] || []).slice(0, 4);
+  } else if (cur && (s[cur] || B[cur])) {
+    p.heardAt = now;
+    p.why = [...new Set((st.why || []).concat(B[cur] && rb.why[cur] ? rb.why[cur] : []).concat(why[cur] || []))].filter(Boolean).slice(-4);
+  }
+  RZW.ev = E;
   p.cur = cur;
   if (!cur) p.why = [];
   rzwSet(p);
@@ -3349,7 +3417,7 @@ const rzwFollow = () => rzwSet({ peek: null });
 function rzwPick(st, analyses) {
   const byId = {};
   analyses.forEach((a) => { byId[a.g.id] = a; });
-  if (st.peek && byId[st.peek]) return { a: byId[st.peek], why: 'peek' };
+  if (st.peek && byId[st.peek] && byId[st.peek].g.status === 'live') return { a: byId[st.peek], why: 'peek' };
   if (st.cur && byId[st.cur] && byId[st.cur].g.status === 'live') return { a: byId[st.cur], why: Date.now() - st.heardAt < 75000 ? 'screen' : 'stale' };
   const live = analyses.filter((a) => a.g.status === 'live');
   const lev = (a) => (a.lev != null ? a.lev : a.score);
@@ -3365,6 +3433,7 @@ function RZOverlay({ data, analyses, st, inline }) {
   const [, setTick] = useState(0);
   useEffect(() => { const w = rzwPipOpen() && !inline ? RZW.st.pip : window; const t = w.setInterval(() => setTick((n) => n + 1), 5000); return () => { try { w.clearInterval(t); } catch (e) { /* window gone */ } }; }, [st.pip]);
   const pick = rzwPick(st, analyses), a = pick && pick.a, g = a && a.g;
+  const heard = (st.why || []).filter((k) => typeof k === 'string' && k).map((k) => (/^score bug /.test(k) ? k : k.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase())));
   const live = analyses.filter((x) => x.g.status === 'live').sort((x, y) => (rzWhen(x.g) - rzWhen(y.g)) || (x.g.id < y.g.id ? -1 : 1));
   const reading = !!st.stream;
   const head = !g ? 'No live games right now'
@@ -3374,7 +3443,7 @@ function RZOverlay({ data, analyses, st, inline }) {
           : reading ? 'Listening for the game on screen' : 'Showing ' + rzwGame(g);
   const sub = !reading ? 'Not reading the screen. Tap a game below, or share your RedZone tab.'
     : !st.ready ? 'Starting the reader (the first time takes a few seconds)\u2026'
-      : pick && pick.why === 'screen' && st.why && st.why.length ? 'Heard ' + st.why.map((k) => k.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase())).join(', ') + ' \u00b7 ' + rzwAgo(st.heardAt)
+      : pick && pick.why === 'screen' && heard.length ? 'Read ' + heard.join(', ') + ' \u00b7 ' + rzwAgo(st.heardAt)
         : pick && pick.why === 'stale' ? 'Nothing heard about it for ' + rzwAgo(st.heardAt).replace(' ago', '')
           : pick && pick.why === 'guess' && g ? 'Until I hear a team or player, this is ' + (g.lv && g.lv.sit && g.lv.sit.rz ? 'a game in the red zone' : 'the game with the most riding')
             : st.readAt ? 'Read ' + rzwAgo(st.readAt) : '';
@@ -3384,8 +3453,10 @@ function RZOverlay({ data, analyses, st, inline }) {
   else if (reading && st.ready && Date.now() - st.textAt > 90000) hints.push('Turn on captions (CC) in YouTube TV. The announcers naming teams and players is how this tells which game is on.');
   const tickets = tix && g ? rzTickets(data).filter((T) => T.st === 'open' && T.legs.some((x) => x.l.game === g.id)) : [];
   const chip = (x) => {
-    const sel = g && x.g.id === g.id, tv = st.cur === x.g.id && reading, mood = rzMood(rzItems(x, data));
-    return h('button.rzw-chip.' + mood + (sel ? '.sel' : ''), { key: x.g.id, onClick: () => rzwPeek(x.g.id), title: (tv ? 'On screen now. ' : '') + (x.quiet ? 'Nothing riding' : verdictOf(x, dollarView(x, data)).title) },
+    const sel = g && x.g.id === g.id, tv = st.cur === x.g.id && reading;
+    let mood = 'calm', tip = '';
+    try { mood = rzMood(rzItems(x, data)); tip = x.quiet ? 'Nothing riding' : verdictOf(x, dollarView(x, data)).title; } catch (e) { mood = 'calm'; }
+    return h('button.rzw-chip.' + mood + (sel ? '.sel' : ''), { key: x.g.id, onClick: () => rzwPeek(x.g.id), title: (tv ? 'On screen now. ' : '') + tip },
       h('span.tnum', null, x.g.away + ' ' + (x.g.awayScore == null ? '' : x.g.awayScore) + '\u2013' + (x.g.homeScore == null ? '' : x.g.homeScore) + ' ' + x.g.home),
       tv ? h('span.tv', null, 'ON') : null);
   };
@@ -3410,7 +3481,7 @@ function RZFloat({ data, analyses }) {
   RZW.data = data;
   useEffect(() => { if (st.stream) rzwDictKick(); }, [data, st.stream]);
   if (!st.root || !rzwPipOpen()) return null;
-  return ReactDOM.createPortal(h(RZOverlay, { data, analyses, st }), st.root);
+  return ReactDOM.createPortal(h(Boundary, { k: st.n }, h(RZOverlay, { data, analyses, st })), st.root);
 }
 // the RedZone tab's controls, and the tile inline where the browser can't float a window
 function RZWatchCtl() {
@@ -3431,6 +3502,7 @@ function RZWatchStrip({ data, analyses }) {
   return h('div.panel.rzw-strip', null,
     h('div', null, h('b', null, 'Watching RedZone. '), what, st.err ? h('span.bad', null, ' ' + st.err) : null),
     st.lines && st.lines.length ? h('div.hint', null, 'Last text read: ' + st.lines.join(' / ').slice(0, 220)) : null,
+    st.strip ? h('div.hint', { title: st.strip }, 'Score bug strip: ' + (st.recs && st.recs.length ? 'records ' + st.recs.join(', ') : 'no records') + ' (' + st.strip.slice(0, 90) + ')') : null,
     h('div.hint', null, 'Keep captions (CC) on in YouTube TV: the announcers\u2019 words are how it tells which game is on. RedZone\u2019s bottom bar cycles through other games, so it is ignored.'));
 }
 
