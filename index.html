@@ -33,8 +33,7 @@ i,em{font-style:normal}
 .sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 
 /* frame */
-.wrap{max-width:1120px;margin:0 auto;padding:14px 20px 48px}
-.wrap.wide{max-width:1880px}
+.wrap{max-width:2400px;margin:0 auto;padding:14px 20px 48px}
 .top{display:flex;align-items:center;gap:22px;margin-bottom:16px;border-bottom:1px solid var(--line)}
 .top h1{font-size:27px;font-weight:800;line-height:1;letter-spacing:.2px;white-space:nowrap}
 .top h1 span{color:var(--dim);font:600 14px Barlow,sans-serif;margin-left:10px}
@@ -73,6 +72,10 @@ i,em{font-style:normal}
 .stack{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
 .stack>*{min-width:0}
 .stack .strip{margin:0}
+.bcols,.brest,.wkcols{display:grid;gap:18px;grid-template-columns:minmax(0,1fr);align-items:start}
+.bcols>*,.brest>*,.wkcols>*,.bb-top>*{min-width:0}
+.bcols>.empty{padding:4px 0;text-align:left}
+.bb-top{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
 .stack section:not(.panel)>.sec{margin-top:6px}
 .panel{background:var(--panel);border-radius:var(--r);padding:15px 17px}
 .panel h2{font-size:21px}
@@ -289,10 +292,24 @@ button.wk:hover .wk-n{color:var(--flag)}
 .wk-d .list{padding:0}
 
 @media (min-width:1500px){.cols{grid-template-columns:minmax(0,1fr) 420px}}
-@media (min-width:900px){.stack.two{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+/* two panels a row with a leftover one across the bottom, three when there's room */
+@media (min-width:900px){.stack.two,.brest{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.stack.two>:last-child:nth-child(odd),.brest>:last-child:nth-child(odd){grid-column:1/-1}}
+@media (min-width:1500px){.stack.trio:has(>:nth-child(3)){grid-template-columns:repeat(3,minmax(0,1fr))}.stack.trio>:last-child:nth-child(3){grid-column:auto}}
+@media (min-width:1200px){
+.bcols.few{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+.bcols.many{grid-template-columns:minmax(0,1fr) 400px}.many .brest{grid-template-columns:minmax(0,1fr)}
+.wkcols{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)}
+.wkcols>.wks{position:sticky;top:14px}
+.wk-side .wk-d{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 34px;align-items:start;padding-bottom:4px}
+.wk-side .wk-b{grid-column:1/-1;gap:6px 34px}.wk-side .wk-g{grid-area:2/1/span 3/2}.wk-side .wk-d>:nth-child(n+3){grid-column:2}
+.bb-top{grid-template-columns:minmax(0,1.9fr) minmax(0,1fr)}.bb-top>:only-child{grid-column:1/-1}
+.bb-top .bb-hl{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 @media (max-width:899px){.cols,.cols.idle,.cols.solo{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-template-areas:none;gap:0}.idle .recent,.idle .main,.idle .rail,.solo .main,.solo .rail,.solo .low{grid-area:auto}.desk{display:none}.rail{margin-top:24px}}
+@media (min-width:641px) and (max-width:860px){.top{gap:14px}.tabs{gap:0}.tabs svg{display:none}.tabs button{padding:13px 9px 12px}}
+@media (min-width:641px) and (max-width:720px){.top h1 span{display:none}}
 @media (max-width:640px){
-.wrap,.wrap.wide{padding:10px 12px calc(78px + env(safe-area-inset-bottom))}
+.wrap{padding:10px 12px calc(78px + env(safe-area-inset-bottom))}
 .top{border:0;margin-bottom:10px;gap:10px;justify-content:space-between}
 .top h1{font-size:24px}
 .tabs{position:fixed;z-index:20;left:0;right:0;bottom:0;gap:0;background:rgba(13,27,22,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:4px 6px calc(4px + env(safe-area-inset-bottom))}
@@ -1778,6 +1795,11 @@ function survWeekLive(d) {
 const survMark = (r) => (r === 'won' ? h('span.ok', null, '\u2713') : r === 'lost' ? h('span.bad', null, '\u2717') : r === 'tie' ? h('span.flagtxt', null, 'tie') : null);
 
 // ---------- shared pieces ----------
+function useMedia(q) {
+  const has = typeof matchMedia === 'function', [on, setOn] = useState(() => has && matchMedia(q).matches);
+  useEffect(() => { if (!has) return undefined; const m = matchMedia(q), f = () => setOn(m.matches); f(); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, [q]);
+  return on;
+}
 const Stat = (v, l, key) => h('div.cell', { key: key || String(l) }, h('div.v.tnum', null, v), h('div.l', null, l));
 const sgn = (v) => (v > 0.004 ? '+' : v < -0.004 ? MINUS : '') + cash(Math.abs(v));
 // a dollar move, whole dollars from $10 up
@@ -1945,11 +1967,18 @@ function Feed({ items }) {
 }
 
 // Tiles dealt out across as many columns as fit, so a short one never leaves a hole beside a tall one.
-function Columns({ min, items, box }) {
+function Columns({ min, items, box, sizes }) {
   const ref = useRef(null), [n, setN] = useState(1);
   useEffect(() => { const el = ref.current; if (!el || typeof ResizeObserver === 'undefined') return undefined; const ro = new ResizeObserver(() => { const w = el.clientWidth; if (w > 100) setN(Math.max(1, Math.floor((w + 14) / (min + 14)))); }); ro.observe(el); return () => ro.disconnect(); }, [min]);
-  const k = Math.min(n, items.length) || 1;
-  return h('div.tiles' + (box ? '.boxed' : ''), { ref }, Array.from({ length: k }, (_, c) => h('div', { key: c }, items.filter((_x, i) => i % k === c))));
+  // each item goes to the shortest column so far, going by its rough height
+  const cols = Array.from({ length: Math.min(n, items.length) || 1 }, () => ({ t: 0, xs: [] }));
+  items.forEach((x, i) => { const c = cols.reduce((a, b) => (b.t < a.t ? b : a)); c.xs.push(x); c.t += sizes ? sizes[i] : 1; });
+  return h('div.tiles' + (box ? '.boxed' : ''), { ref }, cols.map((c, i) => h('div', { key: i }, c.xs)));
+}
+// about how tall a ticket is, in pixels
+function tkSize(T, gid) {
+  const xs = T.legs.filter((r) => !gid || (r.g && r.g.id === gid)), left = xs.filter((r) => r.st === 'open');
+  return 74 + (T.legs.length > 1 ? left.reduce((t, r) => t + (legView(r).bar ? 49 : 25), 0) + (left.length < T.legs.length ? 28 : 0) : 0) + (T.b.note && !gid ? 18 : 0);
 }
 
 // ---------- games: what's on, what's next, what's done ----------
@@ -2015,7 +2044,7 @@ function GamesTab({ data, M, feed, note, onBets }) {
     h('div.cols' + (solo ? '.solo' : live.length ? '' : '.idle'), null,
       recent.length ? h('div.recent', null, finBox(recent, 'Just finished', 'r')) : null,
       h('div.main', null,
-        hot.length ? h(Columns, { min: 350, items: hot.map((a) => h(GameTile, { key: a.g.id, a, flash: feed.flash[a.g.id] })) }) : null,
+        hot.length ? h(Columns, { min: 376, items: hot.map((a) => h(GameTile, { key: a.g.id, a, flash: feed.flash[a.g.id] })), sizes: hot.map((a) => 215 + a.bets.reduce((t, i) => t + tkSize(i.T, a.g.id), 0)) }) : null,
         calm.length ? h('p.calm', null, 'Also on, nothing riding: ' + calm.map((a) => a.g.away + ' ' + a.g.awayScore + '\u2013' + a.g.homeScore + ' ' + a.g.home + (a.g.clock ? ' (' + a.g.clock + ')' : '')).join(', ')) : null,
         solo ? h(Feed, { items: feed.items }) : null, live.length ? null : upNext),
       h('aside.rail', null, solo ? null : h(Feed, { items: feed.items }), live.length ? upNext : null, solo ? null : finBox(older, recent.length ? 'Earlier' : 'Final', 'f'), solo ? null : h(HowTo)),
@@ -2046,8 +2075,9 @@ function BetsTab({ data, M, results, prev, futs }) {
       Stat(done.length ? Signed(netW, bigS) : '\u2013', 'Week ' + data.week + (done.length ? ', ' + done.filter((t) => t.st === 'won').length + '\u2013' + done.filter((t) => t.st === 'lost').length : ''), 'w'),
       Stat(Signed(season, bigS), 'season', 's'),
       Stat(alive.length ? bigCash(sum(alive, (f) => f.worth)) : 'None', alive.length ? plural(alive.length, 'future') + ', ' + cash(sum(alive, (f) => f.cost)) + ' in' : 'futures', 'f')),
-    open.length ? h('section', null, h('div.sec', null, h('h2', null, 'Open')), h(Columns, { min: 320, items: open.map((T) => h(Ticket, { key: T.b.id, T, open: true })), box: true })) : h('p.empty', null, 'No open Week ' + data.week + ' bets. Send me a slip and it shows up here.'),
-    h('div.stack.two', null,
+    h('div.bcols' + (open.length > 2 ? '.many' : open.length ? '.few' : ''), null,
+    open.length ? h('section', null, h('div.sec', null, h('h2', null, 'Open')), h(Columns, { min: 320, items: open.map((T) => h(Ticket, { key: T.b.id, T, open: true })), box: true, sizes: open.map((T) => tkSize(T)) })) : h('p.empty', null, 'No open Week ' + data.week + ' bets. Send me a slip and it shows up here.'),
+    h('div.brest', null,
     done.length ? h('section', null, h('div.sec', null, h('h2', null, 'Settled'), h('span.muted', null, 'Week ' + data.week), done.length > 4 ? h('button.link', { onClick: () => setShowFin(!showFin) }, showFin ? 'Hide' : 'Show ' + done.length) : null), showFin ? h('div.list', null, done.map((T) => h(Ticket, { key: T.b.id, T }))) : null) : null,
     odd.length ? h('section', null, h('div.sec', null, h('h2', null, 'Waiting to settle')), h('div.list', null, odd.map((b) => h('div.fu', { key: b.id }, h(Book, { b: b.book }), h('span.fu-n', null, b.desc), h('span.tnum', null, cash(b.stake) + ARROW + cash(b.toPay)))))) : null,
     alive.length || dead.length ? h('section', null, h('div.sec', null, h('h2', null, 'Futures'), src ? h('span.muted', null, 'at today\u2019s ' + src.book + ' prices') : null),
@@ -2056,7 +2086,7 @@ function BetsTab({ data, M, results, prev, futs }) {
           h(Logo, { t: (G.fs[0].b.legs[0] || {}).team, size: 22 }), h('span.fu-n', null, h('b', null, G.k), h('span.hint' + (n && n.done ? '.ok' : ''), null, (n && n.done ? 'Won. Tell me when it pays' : n ? fmtAm(n.odds) + ', ' + pctText(n.p) + ' to win' : 'at the price you got') + (many ? ', ' + G.fs.length + ' tickets' : ''))),
           h('span.fu-p.tnum.hint', null, cash(sum(G.fs, (f) => Number(f.b.stake) || 0)) + ARROW + cash(pay)), h('span.fu-w.tnum', null, h('b', null, cash(w)), Signed(w - c, evText))),
         many && openF[G.k] ? G.fs.map((f) => h('div.fu.sub', { key: f.b.id }, h(Book, { b: f.b.book }), h('span.fu-n.hint', null, f.b.desc + (f.b.placed ? ', ' + f.b.placed : '')), h('span.tnum.hint', null, cash(f.b.stake) + ARROW + cash(f.b.toPay)))) : null); })),
-      dead.length ? h('p.hint', null, 'Out: ' + [...new Set(dead.map(futKey))].join(', ') + ' (' + plural(dead.length, 'ticket') + ', ' + cash(sum(dead, (f) => f.cost)) + ' cash). They settle after the season.') : null) : null));
+      dead.length ? h('p.hint', null, 'Out: ' + [...new Set(dead.map(futKey))].join(', ') + ' (' + plural(dead.length, 'ticket') + ', ' + cash(sum(dead, (f) => f.cost)) + ' cash). They settle after the season.') : null) : null)));
 }
 
 // ---------- pools ----------
@@ -2093,7 +2123,7 @@ function SurvivorPanel({ data, M }) {
         v.flat ? null : h('div.hint', null, usd(v.prize) + ' split among ' + (v.aliveGuess ? 'about ' : '') + (v.aliveNow || v.alive).toLocaleString('en-US') + ' entries' + (v.aliveGuess ? '. Send me the pool\u2019s live count and I\u2019ll use the real one.' : '.'))); }),
     dead.length ? h('p.hint', null, 'Out: ' + dead.map(({ P, e }) => '#' + e.n + (Number(e.out) ? ' in Week ' + e.out : '') + (e.outPick ? ' (' + e.outPick + ')' : '')).join(', ') + '.') : null);
 }
-const PoolsTab = (p) => h('div.stack.two', null, h(PoolPanel, Object.assign({}, p, { which: 'spread', key: 's' })), h(PoolPanel, Object.assign({}, p, { which: 'pickem', key: 'p' })), h(SurvivorPanel, { data: p.data, M: p.M }));
+const PoolsTab = (p) => h('div.stack.two.trio', null, h(PoolPanel, Object.assign({}, p, { which: 'spread', key: 's' })), h(PoolPanel, Object.assign({}, p, { which: 'pickem', key: 'p' })), h(SurvivorPanel, { data: p.data, M: p.M }));
 
 // ---------- picks: where a different pick would help ----------
 // For each game that hasn't started: your chance of winning the pool with either side, over every way the others might pick (their usual
@@ -2112,7 +2142,8 @@ function adviseWeek(data, M, which) {
   });
 }
 function PicksTab({ data, M }) {
-  const [all, setAll] = useState({}), side = (r, t) => (r.which === 'spread' && r.line != null ? t + ' ' + fmtLine(t === r.g.home ? r.line : -r.line) : t), left = data.games.filter((g) => g.status === 'upcoming');
+  // with room for it, the full list shows without asking
+  const room = useMedia('(min-width:900px)'), [all, setAll] = useState({}), full = (w) => (all[w] != null ? all[w] : room), side = (r, t) => (r.which === 'spread' && r.line != null ? t + ' ' + fmtLine(t === r.g.home ? r.line : -r.line) : t), left = data.games.filter((g) => g.status === 'upcoming');
   const last = data.games.slice().sort((x, y) => kickAt(y) - kickAt(x))[0], tb = last && pregameOf(last).ou, surv = survPools(data).flatMap((P) => survAlive(P).map((e) => ({ P, e })));
   if (!left.length) return h('p.empty', null, 'Every Week ' + data.week + ' game has started. Week ' + (Number(data.week) + 1) + ' shows up once its schedule loads.');
   const panel = (which) => {
@@ -2127,9 +2158,9 @@ function PicksTab({ data, M }) {
       h('div.sec', null, h('h2', null, L.name), h('span.muted', null, winPct(P.win[P.me]) + ' to win it')),
       h('p.lead', null, act.length ? (none.length ? plural(act.length, 'pick') + ' where one side is better.' : plural(act.length, 'pick') + ' worth changing.') : none.length ? 'Nothing here favors a side, so take whichever you like.' : rest.every((r) => r.toss || r.noline) ? 'Nothing to change. Either side is fine in every game.' : 'You\u2019re on the right side of every game.'),
       act.length ? h('div.list', null, act.map(row)) : null,
-      rest.length ? h('div', null, h('button.link', { onClick: () => setAll(Object.assign({}, all, { [which]: !all[which] })) }, all[which] ? 'Hide the rest' : (act.length ? 'The other ' : 'All ') + plural(rest.length, 'game')), all[which] ? h('div.list', null, rest.map(row)) : null) : null);
+      rest.length ? h('div', null, h('button.link', { onClick: () => setAll(Object.assign({}, all, { [which]: !full(which) })) }, full(which) ? 'Hide the rest' : (act.length ? 'The other ' : 'All ') + plural(rest.length, 'game')), full(which) ? h('div.list', null, rest.map(row)) : null) : null);
   };
-  return h('div.stack.two', null, panel('spread'), panel('pickem'),
+  return h('div.stack.two.trio', null, panel('spread'), panel('pickem'),
     h('section.panel', null, h('div.sec', null, h('h2', null, 'Also')),
       tb ? h('p.lead', null, 'Tiebreaker: ' + last.away + ' at ' + last.home + ' total points. The market says ' + tb + ', so ' + Math.round(tb) + ' is the best single guess.') : null,
       surv.length ? h('p.lead', null, 'Survivor: ' + surv.map(({ e }) => '#' + e.n + ' ' + (uc(e.pick) || 'needs a pick')).join(', ') + '.') : null,
@@ -2201,29 +2232,31 @@ function seasonWeeks(data, results, prev) {
       Wk.pools[which] = { rows, mine, gap: mine ? mine.season - best : null };
     });
     const bs = Wk.bets || [];
-    Wk.betSum = Wk.bets == null ? null : { n: bs.length, won: bs.filter((b) => b.status === 'won').length, lost: bs.filter((b) => b.status === 'lost').length, push: bs.filter((b) => b.status === 'void').length, open: bs.filter((b) => b.status === 'open').length, net: bs.reduce((t, b) => t + (b.net || 0), 0), staked: bs.reduce((t, b) => t + (b.bonus ? 0 : Number(b.stake) || 0), 0) };
+    Wk.betSum = Wk.bets == null ? null : { n: bs.length, won: bs.filter((b) => b.status === 'won').length, lost: bs.filter((b) => b.status === 'lost').length, push: bs.filter((b) => b.status === 'void').length, open: bs.filter((b) => b.status === 'open').length, net: bs.reduce((t, b) => t + (b.net || 0), 0), staked: bs.reduce((t, b) => t + (b.bonus || b.status === 'open' ? 0 : Number(b.stake) || 0), 0) };
   });
   return all;
 }
 function ResultsTab({ data, results, prev }) {
   const weeks = useMemo(() => seasonWeeks(data, results, prev), [results, data, prev]), [sel, setSel] = useState(null);
-  const [pane, setPane] = useState(() => { try { return localStorage.getItem('rb-res-pane') === 'bets' ? 'bets' : 'weeks'; } catch (e) { return 'weeks'; } });
-  useEffect(() => { try { localStorage.setItem('rb-res-pane', pane); } catch (e) { /* storage unavailable */ } }, [pane]);
+  const [pane, setPane] = useState('bets'), wide = useMedia('(min-width:1200px)'); // opens on the breakdown
   if (results === undefined) return h('p.empty', null, 'Loading results\u2026');
   if (!weeks.length) return h('p.empty', null, 'No finished games yet this season.');
   const last = weeks[weeks.length - 1], tracked = weeks.filter((w) => w.betSum), sum = (f) => tracked.reduce((t, w) => t + f(w.betSum), 0), up = (g) => (g == null ? '' : g > 0 ? ', up ' + g : g < 0 ? ', down ' + -g : ', tied');
   const cell = (w, name) => { const P = last.pools[w]; return P.mine ? Stat(ordinal(P.mine.seasonRank) + ' of ' + P.rows.length, name + ', ' + P.mine.season + up(P.gap), w) : null; };
   const pool = (Wk, w) => { const m = Wk.pools[w].mine; return m && m.n ? h('span.wk-c', null, h('b.tnum', null, recText(m)), h('span.hint', null, rankText(m))) : h('span.wk-c.dim', null, '\u2013'); };
+  // with room, the week you pick opens beside the list instead of inside it
+  const at = sel == null && wide ? last.week : sel, shown = wide ? weeks.find((w) => w.week === at) : null;
   return h('div.stack', null,
     pane === 'bets' ? null : h('div.strip', null, cell('spread', 'CBS'), cell('pickem', 'ESPN'), tracked.length ? Stat(Signed(sum((b) => b.net), bigS), 'bets, ' + sum((b) => b.won) + '\u2013' + sum((b) => b.lost), 'b') : null, tracked.length ? Stat(bigCash(sum((b) => b.staked)), 'staked', 'k') : null),
-    h('div.seg', { role: 'tablist', 'aria-label': 'Results view' }, [['weeks', 'Week by week'], ['bets', 'Betting breakdown']].map(([k, l]) => h('button' + (pane === k ? '.on' : ''), { key: k, role: 'tab', 'aria-selected': pane === k ? 'true' : 'false', onClick: () => setPane(k) }, l))),
-    pane === 'bets' ? h(BetBreakdown, { weeks, data, note: results && results.notes && results.notes.bets }) : h('section.panel.wks', null,
+    h('div.seg', { role: 'tablist', 'aria-label': 'Results view' }, [['bets', 'Betting breakdown'], ['weeks', 'Week by week']].map(([k, l]) => h('button' + (pane === k ? '.on' : ''), { key: k, role: 'tab', 'aria-selected': pane === k ? 'true' : 'false', onClick: () => setPane(k) }, l))),
+    pane === 'bets' ? h(BetBreakdown, { weeks, data, note: results && results.notes && results.notes.bets }) : h('div.wkcols', null, h('section.panel.wks', null,
       h('div.wk.wk-h', null, h('span', null, ''), h('span', null, 'CBS'), h('span', null, 'ESPN'), h('span.rt', null, 'Bets')),
-      weeks.slice().reverse().map((Wk) => { const on = sel === Wk.week, B = Wk.betSum; return h('div', { key: Wk.week },
-        h('button.wk' + (on ? '.on' : ''), { onClick: () => setSel(on ? null : Wk.week), 'aria-expanded': on ? 'true' : 'false' },
+      weeks.slice().reverse().map((Wk) => { const on = at === Wk.week, B = Wk.betSum; return h('div', { key: Wk.week },
+        h('button.wk' + (on ? '.on' : ''), { onClick: () => setSel(on && !wide ? null : Wk.week), 'aria-expanded': on ? 'true' : 'false' },
           h('span.wk-n', null, 'Week ' + Wk.week, Wk.live && !Wk.done ? h('span.hint', null, Wk.finals + ' of ' + Wk.total) : null), pool(Wk, 'spread'), pool(Wk, 'pickem'),
           h('span.wk-c.rt', null, !B ? h('span.dim', null, 'not tracked') : !B.n ? h('span.dim', null, 'none') : h(React.Fragment, null, Signed(B.net), h('span.hint', null, B.won + '\u2013' + B.lost + (B.open ? ', ' + B.open + ' open' : ''))))),
-        on ? h(WeekDetail, { Wk, data }) : null); })));
+        on && !wide ? h(WeekDetail, { Wk, data }) : null); })),
+      shown ? h('section.panel.wk-side', { key: at }, h('div.sec', null, h('h2', null, 'Week ' + at)), h(WeekDetail, { Wk: shown, data })) : null));
 }
 // a settled (or still open) bet from any week: one line, tap for the legs
 function ArchBet({ b }) {
@@ -2276,7 +2309,7 @@ function betBoost(b) {
   if (/odds boost|super boost/i.test(d)) return 'Boosted special';
   return 'No boost';
 }
-const BB_ORDER = { kind: ['Moneyline', 'Spread', 'Total', 'Same-game parlay', 'Multi-game parlay', 'Boosted special', 'TD scorer', 'First TD', 'Player prop', 'Exact score', 'Promo'], boost: ['No boost', '20\u201330%', '50%', '100% or more', 'Boosted special'], live: ['Before kickoff', 'Live'] };
+const BB_ORDER = { kind: ['Moneyline', 'Spread', 'Total', 'Same-game parlay', 'Multi-game parlay', 'Boosted special', 'TD scorer', 'First TD', 'Player prop', 'Future', 'Exact score', 'Promo'], boost: ['No boost', '20\u201330%', '50%', '100% or more', 'Boosted special'], live: ['Before kickoff', 'Live'] };
 function bbStats(list) {
   const won = list.filter((b) => b.status === 'won').length, lost = list.filter((b) => b.status === 'lost').length, push = list.filter((b) => b.status === 'void').length;
   const staked = list.reduce((t, b) => t + (b.bonus ? 0 : Number(b.stake) || 0), 0), net = list.reduce((t, b) => t + (Number(b.net) || 0), 0);
@@ -2493,12 +2526,12 @@ function BetBreakdown({ weeks, data, note }) {
       Stat(bigCash(tot.staked), 'cash staked'),
       Stat(Signed(tot.net, bigS), 'net since Week ' + Math.min(...all.map((b) => b.week))),
       Stat(tot.roi == null ? '\u2013' : (tot.roi >= 0 ? '+' : MINUS) + Math.round(Math.abs(tot.roi) * 100) + '%', 'return')),
-    h(SeasonChart, { weeks }),
+    h('div.bb-top', null, h(SeasonChart, { weeks }),
     heads.length ? h('div.panel.bb-heads', null, h('h2', null, 'What stands out'),
       h('div.bb-hl.n' + heads.length, { style: { '--n': heads.length } }, heads.map((r) => h('div.bb-hc', { key: r.what },
         h('div.bb-hv.tnum', null, Signed(r.net)),
         h('div.bb-hw', null, r.what, h('span.tnum', null, ' ' + bbRec(r))),
-        r.roi != null ? h('div.hint.tnum', null, (r.roi >= 0 ? '+' : MINUS) + Math.round(Math.abs(r.roi) * 100) + '% on ' + cash(r.staked) + ' staked') : null)))) : null,
+        r.roi != null ? h('div.hint.tnum', null, (r.roi >= 0 ? '+' : MINUS) + Math.round(Math.abs(r.roi) * 100) + '% on ' + cash(r.staked) + ' staked') : null)))) : null),
     h(BBCols, {
       sig: all.length + ':' + tot.net,
       cards: {
@@ -3474,7 +3507,7 @@ function App() {
   if (RZW_EMBED) return loaded ? h(Boundary, { k: 'emb' }, h(RZEmbed, { M })) : null;
   const note = rolled ? h('p.notebar', null, 'Week ' + data.week + ' is final. ', h('button.link', { onClick: () => setShowPrev(!showPrev) }, showPrev ? 'Back to Week ' + rolled.week : 'Show Week ' + data.week)) : null, prev = rolled && prevView ? prevView : null, next = boardOf(nextView);
   const go = (k) => { setTab(k); window.scrollTo(0, 0); };
-  return h('div.wrap' + (tab === 'games' ? '.wide' : ''), null,
+  return h('div.wrap', null,
     newVer ? h('div.updbar', null, 'The board was updated and reloads itself when you pause.', h('button.link', { onClick: () => hardReload(newHashRef.current) }, 'Reload now')) : null,
     h('header.top', null,
       h('h1', null, 'Rooting Board', h('span', null, 'Week ' + view.week)),
