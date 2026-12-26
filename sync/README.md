@@ -159,6 +159,6 @@ board against it (results, payouts, stakes, missing bets).
   page does.
 - `books.py`, `fdparse.py`, `dkparse.py`: check the board against FanDuel and DraftKings My Bets pastes, if Matt
   ever sends them.
-- `smoke.js`: offline render of every tab (Games, Bets, Pools, Picks, Results); fails on a page error or a tab that
-  doesn't draw.
+- `smoke.js`: offline render of every tab (Games, Pools, Results); fails on a page error or a tab that doesn't
+  draw.
 - `fnv.py`: byte count and hash, for checking dumps and published files.
