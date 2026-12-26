@@ -1128,10 +1128,11 @@ function legBase(l, g) {
 // A ticket's legs: each one's chance before kickoff (props and anything without a market share what the ticket's own
 // price leaves) and now (1 hit, 0 missed, the live model while its game is on). The ticket is worth pay * P^gamma, P
 // the product of the chances now: that is its price (the price's chance with the hold taken out, times the payout)
-// while no leg has moved, and the full payout once every leg has hit.
+// while no leg has moved, and the full payout once every leg has hit. A bet placed during a game took a price that already had
+// the score in it, so its legs start from that price, not from before kickoff.
 function betModel(b, data, byId, boxes) {
   const legs = b.legs || [], pay = Number(b.toPay) || 0, pT = betProb(b, data.weights);
-  const mk = legs.map((l) => { const p = legBase(l, byId[l.game]); return p == null ? null : Math.min(0.995, Math.max(0.005, p)); });
+  const mk = legs.map((l) => { const p = betLive(b) ? null : legBase(l, byId[l.game]); return p == null ? null : Math.min(0.995, Math.max(0.005, p)); });
   const kn = mk.filter((p) => p != null), nu = mk.length - kn.length, prodK = kn.reduce((t, p) => t * p, 1);
   const fill = nu ? Math.min(0.97, Math.max(0.01, Math.pow(Math.min(1, pT / prodK), 1 / nu))) : null;
   const b0 = mk.map((p) => (p == null ? fill : p)), P0 = b0.reduce((t, p) => t * p, 1);
