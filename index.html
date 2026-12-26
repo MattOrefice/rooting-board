@@ -136,7 +136,7 @@ i,em{font-style:normal}
 .tks .tk{padding:10px 0 11px;border-top:1px solid var(--line);break-inside:avoid}
 .list{background:var(--panel);border-radius:var(--r);padding:2px 14px}
 .panel .list{padding:0}
-.list .tk,.list>div+div,.list .fu,.list .ad{border-bottom:1px solid var(--line)}
+.list .tk,.list>div+div,.list .fu{border-bottom:1px solid var(--line)}
 .list>div+div{border-top:0}
 .list>:last-child,.list>:last-child>.fu:last-child{border-bottom:0}
 .list+.hint{margin-top:8px}
@@ -270,14 +270,6 @@ table{border-collapse:collapse;width:100%}
 .sv-v b{font:700 21px/1.1 var(--cond);display:block}
 .sv-used{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:9px 0 6px}
 .sv~p.hint{margin-top:10px}
-
-/* picks */
-.ad{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;align-items:center;padding:9px 0}
-.ad>:nth-child(2){justify-self:end}
-.ad-w{color:var(--muted);font-size:13px}
-.ad-m{justify-self:end;font-size:13px;white-space:nowrap;color:var(--muted)}
-.ad.sw{display:grid;margin:0}
-.ad.sw .ad-m{color:var(--flag);font-weight:600}
 
 /* results */
 .wks{padding:6px 17px 12px}
@@ -1510,8 +1502,6 @@ function makeBoard(data) {
     // each player's share of the pot, with one game's result forced (row k to v) or as it falls
     const share = (k, v, who) => { let e = 0; const H = k == null ? null : rows[k].hit, Q = k == null ? null : res[k]; for (let s = 0; s < N; s++) { let best = -1, n = 0, mine = 0; for (let j = 0; j < nP; j++) { let t = tot[s * nP + j]; if (H) t += (H[s * nP + j] === v ? 1 : 0) - (H[s * nP + j] === Q[s] ? 1 : 0); if (j === who) mine = t; if (t > best) { best = t; n = 1; } else if (t === best) n++; } if (mine === best) e += 1 / n; } return e / N; };
     out.win = players.map((_, j) => share(null, 0, j));
-    // my share of the pot if exactly these players (bit j: player j) get one more game right
-    out.table = () => { const eq = new Float64Array(1 << nP); for (let s = 0; s < N; s++) for (let k = 0; k < eq.length; k++) { let best = -1, n = 0, mine = 0; for (let j = 0; j < nP; j++) { const t = tot[s * nP + j] + ((k >> j) & 1); if (j === me) mine = t; if (t > best) { best = t; n = 1; } else if (t === best) n++; } if (mine === best) eq[k] += 1 / n / N; } return eq; };
     players.forEach((p, j) => { out.pts[p] = fixed[j]; });
     rows.forEach((r, k) => {
       const mine = r.pk[me]; if (!mine || r.over) return;
@@ -2156,49 +2146,6 @@ function SurvivorPanel({ data, M }) {
     dead.length ? h('p.hint', null, 'Out: ' + dead.map(({ P, e }) => '#' + e.n + (Number(e.out) ? ' in Week ' + e.out : '') + (e.outPick ? ' (' + e.outPick + ')' : '')).join(', ') + '.') : null);
 }
 const PoolsTab = (p) => h('div.stack.two.trio', null, h(PoolPanel, Object.assign({}, p, { which: 'spread', key: 's' })), h(PoolPanel, Object.assign({}, p, { which: 'pickem', key: 'p' })), h(SurvivorPanel, { data: p.data, M: p.M }));
-
-// ---------- picks: where a different pick would help ----------
-// For each game that hasn't started: your chance of winning the pool with either side, over every way the others might pick (their usual
-// habits) and either result, on the same 4,000 runs of the season. What counts is how likely a side is and who else has it.
-function adviseWeek(data, M, which) {
-  const isSp = which === 'spread', P = M.pool(which), me = P.me, nP = P.players.length, mine = ((isSp ? data.spreadPicks : data.pickemPicks) || {})[data.me[which]] || {};
-  if (me < 0 || !nP || nP > 8) return [];
-  const takes = rivalModel(data, which), opp = P.players.map((_, j) => j).filter((j) => j !== me), eq = P.table();
-  return data.games.filter((g) => g.status === 'upcoming').sort((x, y) => kickAt(x) - kickAt(y)).map((g) => {
-    const S = gameSim(g, true), mk = pregameOf(g), line = hasLine(g) ? Number(g.line) : mk.market ? mk.sp : null;
-    if (isSp && line == null) return { g, noline: true, mine: mine[g.id] };
-    const pH = isSp ? S.P(coverTest(g.home, g, line)) : S.pH + S.pT / 2, mt = mine[g.id] === g.home ? 1 : mine[g.id] === g.away ? 2 : 0, home = P.players.map((_, j) => (j === me ? 0 : takes(j, isSp ? lineChance(line) : pH, mt))), q = (j, t) => (t === g.home ? home[j] : 1 - home[j]);
-    const side = (t) => { const p = t === g.home ? pH : 1 - pH; let E = 0; for (let c = 0; c < 1 << opp.length; c++) { let pr = 1, right = 1 << me, wrong = 0; opp.forEach((j, i) => { const on = (c >> i) & 1, x = q(j, t); pr *= on ? x : 1 - x; if (on) right |= 1 << j; else wrong |= 1 << j; }); E += pr * (p * eq[right] + (1 - p) * eq[wrong]); } return E * P.pot; };
-    const h1 = side(g.home), a1 = side(g.away), best = h1 >= a1 ? g.home : g.away, edge = Math.abs(h1 - a1), n = opp.reduce((t, j) => t + q(j, best), 0);
-    return { g, which, line, mk, pBest: best === g.home ? pH : 1 - pH, best, edge, toss: edge < 0.25, mine: mine[g.id], with: n, nOpp: opp.length };
-  });
-}
-function PicksTab({ data, M }) {
-  // with room for it, the full list shows without asking
-  const room = useMedia('(min-width:900px)'), [all, setAll] = useState({}), full = (w) => (all[w] != null ? all[w] : room), side = (r, t) => (r.which === 'spread' && r.line != null ? t + ' ' + fmtLine(t === r.g.home ? r.line : -r.line) : t), left = data.games.filter((g) => g.status === 'upcoming');
-  const last = data.games.slice().sort((x, y) => kickAt(y) - kickAt(x))[0], tb = last && pregameOf(last).ou, surv = survPools(data).flatMap((P) => survAlive(P).map((e) => ({ P, e })));
-  if (!left.length) return h('p.empty', null, 'Every Week ' + data.week + ' game has started. Week ' + (Number(data.week) + 1) + ' shows up once its schedule loads.');
-  const panel = (which) => {
-    const L = data.leagues[which] || {}, isSp = which === 'spread', rows = adviseWeek(data, M, which), P = M.pool(which);
-    if (!rows.length) return null;
-    const none = rows.filter((r) => !r.mine && !r.noline), act = rows.filter((r) => !r.noline && !r.toss && (r.mine !== r.best)), rest = rows.filter((r) => act.indexOf(r) < 0), row = (r) => h('div.ad' + (r.mine && !r.toss && r.mine !== r.best ? '.sw' : ''), { key: r.g.id },
-      h('span.nx-m', null, h(Logo, { t: r.g.away, size: 18 }), r.g.away, h('span.at', null, 'at'), h(Logo, { t: r.g.home, size: 18 }), r.g.home),
-      r.noline ? h('span.dim', null, 'No line yet') : r.toss ? h('span.dim', null, 'Either side') : h('span.plate.sm', { style: { background: teamColor(r.best), color: ink(teamColor(r.best)) } }, side(r, r.best)),
-      h('span.ad-w', null, r.noline || r.toss ? kickText(r.g) + (r.toss && !isSp ? ', ' + chance(r.pBest) + ' ' + r.best : '') : chance(r.pBest) + (isSp ? ' to cover' : ' to win') + ', about ' + Math.round(r.with) + ' of ' + r.nOpp + ' others on ' + r.best + (isSp && r.mk.market && Math.abs(r.mk.sp - r.line) >= 0.5 ? '; market now ' + lineText(Object.assign({}, r.g, { line: r.mk.sp })) : '')),
-      h('span.ad-m', null, r.mine ? 'You: ' + side(r, r.mine) : 'No pick', r.toss || r.noline ? null : h('b.tnum', null, ' ' + evText(r.edge))));
-    return h('section.panel', { key: which },
-      h('div.sec', null, h('h2', null, L.name), h('span.muted', null, winPct(P.win[P.me]) + ' to win it')),
-      h('p.lead', null, act.length ? (none.length ? plural(act.length, 'pick') + ' where one side is better.' : plural(act.length, 'pick') + ' worth changing.') : none.length ? 'Nothing here favors a side, so take whichever you like.' : rest.every((r) => r.toss || r.noline) ? 'Nothing to change. Either side is fine in every game.' : 'You\u2019re on the right side of every game.'),
-      act.length ? h('div.list', null, act.map(row)) : null,
-      rest.length ? h('div', null, h('button.link', { onClick: () => setAll(Object.assign({}, all, { [which]: !full(which) })) }, full(which) ? 'Hide the rest' : (act.length ? 'The other ' : 'All ') + plural(rest.length, 'game')), full(which) ? h('div.list', null, rest.map(row)) : null) : null);
-  };
-  return h('div.stack.two.trio', null, panel('spread'), panel('pickem'),
-    h('section.panel', null, h('div.sec', null, h('h2', null, 'Also')),
-      tb ? h('p.lead', null, 'Tiebreaker: ' + last.away + ' at ' + last.home + ' total points. The market says ' + tb + ', so ' + Math.round(tb) + ' is the best single guess.') : null,
-      surv.length ? h('p.lead', null, 'Survivor: ' + surv.map(({ e }) => '#' + e.n + ' ' + (uc(e.pick) || 'needs a pick')).join(', ') + '.') : null,
-      data.lineSource && data.lineSource !== 'CBS' ? h('p.lead', null, 'CBS hasn\u2019t posted the pool\u2019s lines yet, so these are DraftKings\u2019. Once CBS posts, any line the market has moved off shows up as an edge.') : null,
-      h('p.hint', null, 'The dollar figure is how much more of the pot that side is worth to you than the other. Under a quarter, it calls it even.')));
-}
 
 // ---------- results by week ----------
 const RESULTS_URL = 'results.json';
@@ -3365,7 +3312,6 @@ const BOX_CACHE = {};
 const TABS = [
   ['games', 'Games', ['M4 20C3 14 4.6 9.4 7.5 6.5S14 3 20 4c1 6-.6 10.6-3.5 13.5S10 21 4 20z', 'M9.5 14.5l5-5M10.3 11.7l2 2M11.7 10.3l2 2']],
   ['pools', 'Pools', ['M8 4h8v6a4 4 0 0 1-8 0z', 'M8 5.5H4.5V7A3.5 3.5 0 0 0 8 10.5M16 5.5h3.5V7A3.5 3.5 0 0 1 16 10.5', 'M12 14v3M8.5 20h7M10.3 20l.4-3h2.6l.4 3']],
-  ['picks', 'Picks', ['M4 6.5L5.5 8l3-3M4 12.5L5.5 14l3-3M4 18.5L5.5 20l3-3', 'M12 6.5h8M12 12.5h8M12 18.5h8']],
   ['results', 'Results', ['M4 20h16', 'M7 16.5v-4M12 16.5V6M17 16.5V9.5']],
 ];
 const readLocal = () => { try { const v = localStorage.getItem(KEY); return v ? migrate(JSON.parse(v)) : null; } catch (e) { return null; } };
@@ -3373,7 +3319,7 @@ const fetchPublished = async () => { try { const r = await fetch(DATA_URL + '?t=
 function App() {
   const [data, setData] = useState(() => migrate(EMPTY));
   const [loaded, setLoaded] = useState(false);
-  const [tab, setTab] = useState(() => { try { const t = localStorage.getItem('rb-tab'); return t === 'advisor' ? 'picks' : TABS.some((x) => x[0] === t) ? t : 'games'; } catch (e) { return 'games'; } });
+  const [tab, setTab] = useState(() => { try { const t = localStorage.getItem('rb-tab'); return TABS.some((x) => x[0] === t) ? t : 'games'; } catch (e) { return 'games'; } });
   useEffect(() => { try { localStorage.setItem('rb-tab', tab); } catch (e) { /* storage unavailable */ } }, [tab]);
   const [source, setSource] = useState('');
   const [rolled, setRolled] = useState(null);
@@ -3536,7 +3482,7 @@ function App() {
   const doRefresh = () => { setBusy(true); if (refreshRef.current) refreshRef.current(); if (verCheckRef.current) verCheckRef.current().then((isNew) => { if (isNew) hardReload(newHashRef.current); }); };
   const pub = source === 'published' ? 'Bets and picks updated ' + fmtWhen(data.updatedAt) : source === 'local' ? 'Offline copy from ' + fmtWhen(data.updatedAt) : source === 'none' ? 'No published data found' : '';
   if (RZW_EMBED) return loaded ? h(Boundary, { k: 'emb' }, h(RZEmbed, { M })) : null;
-  const note = rolled ? h('p.notebar', null, 'Week ' + data.week + ' is final. ', h('button.link', { onClick: () => setShowPrev(!showPrev) }, showPrev ? 'Back to Week ' + rolled.week : 'Show Week ' + data.week)) : null, prev = rolled && prevView ? prevView : null, next = boardOf(nextView);
+  const note = rolled ? h('p.notebar', null, 'Week ' + data.week + ' is final. ', h('button.link', { onClick: () => setShowPrev(!showPrev) }, showPrev ? 'Back to Week ' + rolled.week : 'Show Week ' + data.week)) : null, prev = rolled && prevView ? prevView : null;
   const go = (k) => { setTab(k); window.scrollTo(0, 0); };
   return h('div.wrap', null,
     newVer ? h('div.updbar', null, 'The board was updated and reloads itself when you pause.', h('button.link', { onClick: () => hardReload(newHashRef.current) }, 'Reload now')) : null,
@@ -3548,7 +3494,6 @@ function App() {
       : h(Boundary, { k: tab },
         tab === 'games' ? h(GamesTab, { data: view, M, feed, note, results, prev, futs })
         : tab === 'pools' ? h(PoolsTab, { data: view, M, results })
-        : tab === 'picks' ? h(PicksTab, { data: nextView, M: next })
         : h(ResultsTab, { data: nextView, results, prev })),
     pub ? h('footer.foot', null, pub) : null,
     loaded ? h(Boundary, { k: 'rzw' }, h(RZFloat, { M })) : null);
