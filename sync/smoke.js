@@ -39,7 +39,8 @@ const week = JSON.parse(fs.readFileSync(path.join(repo, 'data.json'), 'utf8')).w
     await page.waitForTimeout(500);
     const text = (await page.locator('main, body').first().innerText()).replace(/\s+/g, ' ');
     out.push(name + ': ' + text.length + ' chars');
-    if (/^Results$/.test(name)) out.push('  Results weeks shown: ' + (await page.locator('.res-row').count()) + '; latest: ' + ((await page.locator('.res-row').first().innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 120)));
+    if (/hit a snag/.test(text)) errs.push(name + ' tab: ' + ((text.match(/hit a snag \((.*?)\)/) || [])[1] || 'failed to draw'));
+    if (/^Results$/.test(name)) out.push('  Results weeks shown: ' + (await page.locator('button.wk').count()) + '; latest: ' + ((await page.locator('button.wk').first().innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 120)));
   }
   console.log('Board for week ' + week + ' rendered. ' + out.join('\n'));
   console.log(errs.length ? 'ERRORS:\n' + errs.join('\n') : 'No page errors.');

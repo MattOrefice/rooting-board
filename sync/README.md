@@ -125,7 +125,9 @@ payout, and the bet ID as `ref`). Never invent a payout.
   `type: "total"` with `side: "over"` and `line`, or a prop:
   `{kind: "game", game, type: "prop", desc, player, stat, line, side: "over"}` (stats: passYds, passTD,
   passInt, passAtt, rushYds, rushTD, rushAtt, recYds, rec, recTD, td, rushRecYds, fgMade, firstTD, sacks; for
-  "1+ sacks" use line 0.75, since half sacks count as 0.5). A leg the box score can't settle (most receptions or
+  "1+ sacks" use line 0.75, since half sacks count as 0.5). Give `player` the full name ESPN uses ("AJ Barner"): every
+  part has to match. The page finds him on the two rosters and starts his leg from DraftKings' own number for him.
+  To point it at someone it can't find, add `aid` (his ESPN athlete id) and `tm` (his team). A leg the box score can't settle (most receptions or
   passing yards in a game, a leg from another sport) goes in as `{kind: "game", game, type: "other", desc}` and is
   settled by hand with `status: "won"` or `"lost"` once the game is final, and
   futures as `{kind: "future", team: "LAC", desc: "Super Bowl", status: "open"}`. The board settles game bets
@@ -152,5 +154,6 @@ board against it (results, payouts, stakes, missing bets).
   page does.
 - `books.py`, `fdparse.py`, `dkparse.py`: check the board against FanDuel and DraftKings My Bets pastes, if Matt
   ever sends them.
-- `smoke.js`: offline render of every tab.
+- `smoke.js`: offline render of every tab (Games, Bets, Pools, Picks, Results); fails on a page error or a tab that
+  doesn't draw.
 - `fnv.py`: byte count and hash, for checking dumps and published files.
