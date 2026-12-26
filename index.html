@@ -15,6 +15,9 @@
 :root{--bg:#0D1B16;--panel:#13271F;--panel2:#193229;--panel3:#203E32;--line:#21402F;--line2:#2F5443;--text:#F1F5F1;--muted:#A3B7AB;--dim:#728B7E;--flag:#F2C230;--red:#EF5548;--good:#74E0A0;--bad:#FF8276;--blue:#7DBBFF;--r:14px;--cond:"Barlow Condensed","Arial Narrow",system-ui,sans-serif}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--text)}
+/* a page long enough to scroll doesn't shift sideways against one that isn't */
+html{scrollbar-gutter:stable}
+.rzw-embed-doc{scrollbar-gutter:auto}
 body{font:15px/1.4 Barlow,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;text-align:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 button:focus-visible,summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:6px}
@@ -59,6 +62,7 @@ i,em{font-style:normal}
 
 /* headline numbers */
 .strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--panel);border-radius:var(--r);margin-bottom:18px}
+.strip.six{grid-template-columns:repeat(var(--n),minmax(0,1fr))}
 .strip .cell{padding:11px 16px 10px;min-width:0}
 .strip .cell+.cell{border-left:1px solid var(--line)}
 .strip .v{font:700 27px/1.05 var(--cond);white-space:nowrap}
@@ -72,9 +76,8 @@ i,em{font-style:normal}
 .stack{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
 .stack>*{min-width:0}
 .stack .strip{margin:0}
-.bcols,.brest,.wkcols{display:grid;gap:18px;grid-template-columns:minmax(0,1fr);align-items:start}
-.bcols>*,.brest>*,.wkcols>*,.bb-top>*{min-width:0}
-.bcols>.empty{padding:4px 0;text-align:left}
+.wkcols{display:grid;gap:18px;grid-template-columns:minmax(0,1fr);align-items:start}
+.wkcols>*,.bb-top>*{min-width:0}
 .bb-top{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
 .stack section:not(.panel)>.sec{margin-top:6px}
 .panel{background:var(--panel);border-radius:var(--r);padding:15px 17px}
@@ -131,7 +134,6 @@ i,em{font-style:normal}
 /* tickets */
 .tks{margin-top:12px;columns:300px;column-gap:34px}
 .tks .tk{padding:10px 0 11px;border-top:1px solid var(--line);break-inside:avoid}
-.tiles.boxed .tk{background:var(--panel);border-radius:var(--r);padding:12px 14px}
 .list{background:var(--panel);border-radius:var(--r);padding:2px 14px}
 .panel .list{padding:0}
 .list .tk,.list>div+div,.list .fu,.list .ad{border-bottom:1px solid var(--line)}
@@ -179,15 +181,11 @@ i.won{color:var(--good)}i.lost{color:var(--bad)}i.void{color:var(--dim)}
 .lg-rest .won{color:var(--good)}.lg-rest .lost{color:var(--bad)}.lg-rest .live{color:var(--text)}
 
 /* games tab */
-.cols{display:grid;gap:18px;grid-template-columns:minmax(0,1fr) 380px;align-items:start}
-.cols.idle{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);grid-template-rows:auto 1fr;grid-template-areas:"main recent" "main rail";row-gap:0}
-.idle .recent{grid-area:recent;margin-bottom:22px}.idle .main{grid-area:main}.idle .rail{grid-area:rail}
-.recent .sec{margin-top:0}
-.cols.solo{grid-template-rows:auto 1fr;grid-template-areas:"main rail" "low rail";row-gap:0}
-.solo .main{grid-area:main}.solo .rail{grid-area:rail}.solo .low{grid-area:low;min-width:0}
+.cols{display:flex;flex-direction:column;gap:24px}
+.cols>*{min-width:0}
+.main>section:first-child>.sec,.rail>section:first-child>.sec,.low>section:first-child>.sec,.recent .sec,.older .sec{margin-top:0}
 .tiles{display:flex;gap:14px;align-items:flex-start}
 .tiles>div{flex:1 1 0;min-width:0;display:grid;gap:14px}
-.rail{min-width:0}
 .calm{color:var(--dim);font-size:13px;margin-top:12px}
 .slot h3{font:600 13px Barlow,sans-serif;color:var(--muted);margin:14px 0 6px}
 .slot:first-of-type h3{margin-top:0}
@@ -201,12 +199,18 @@ i.won{color:var(--good)}i.lost{color:var(--bad)}i.void{color:var(--dim)}
 .nx-s{color:var(--muted);font-size:13px;min-width:0}
 .nx-d{justify-self:end;font-size:13px;font-weight:600;white-space:nowrap}
 .nx-d.dim{font-weight:400}
+.nx-b{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:0 9px;align-items:baseline;font-size:13px;border-top:1px solid var(--line);margin-top:4px;padding-top:6px}
+.nx-b+.nx-b{margin-top:2px;padding-top:4px;border-top:0}
 .frs{background:var(--panel);border-radius:var(--r);padding:2px 14px}
 .fr{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(56px,auto);gap:12px;align-items:center;padding:8px 0}
 .fr+.fr{border-top:1px solid var(--line)}
 .fr .scr{font-size:18px;gap:7px}.fr .scr b{font-size:1.1em}.fr .scr-t{gap:5px}
 .fr-p{display:flex;gap:12px;color:var(--dim);font-size:13px;white-space:nowrap}
 .fr-n{font-weight:700;text-align:right}
+.fr-t{grid-column:1/-1;margin:-7px 0 -4px}
+.fr-t .tk.done .tk-top{padding:4px 0}
+.fr-t .tk{font-size:13.5px}.fr-t .tk:not(.done){padding:4px 0}
+.fr-t .tk.done .legs{padding:0 0 6px}
 .fe{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:8px;align-items:baseline;padding:6px 0;font-size:14px}
 .fe+.fe{border-top:1px solid var(--line)}
 .fe-t{color:var(--dim);font-size:12.5px;white-space:nowrap}
@@ -291,13 +295,10 @@ button.wk:hover .wk-n{color:var(--flag)}
 .wg-h span:nth-child(2),.wg-h span:nth-child(3){text-align:center}
 .wk-d .list{padding:0}
 
-@media (min-width:1500px){.cols{grid-template-columns:minmax(0,1fr) 420px}}
 /* two panels a row with a leftover one across the bottom, three when there's room */
-@media (min-width:900px){.stack.two,.brest{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.stack.two>:last-child:nth-child(odd),.brest>:last-child:nth-child(odd){grid-column:1/-1}}
+@media (min-width:900px){.stack.two{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.stack.two>:last-child:nth-child(odd){grid-column:1/-1}}
 @media (min-width:1500px){.stack.trio:has(>:nth-child(3)){grid-template-columns:repeat(3,minmax(0,1fr))}.stack.trio>:last-child:nth-child(3){grid-column:auto}}
 @media (min-width:1200px){
-.bcols.few{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
-.bcols.many{grid-template-columns:minmax(0,1fr) 400px}.many .brest{grid-template-columns:minmax(0,1fr)}
 .wkcols{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)}
 .wkcols>.wks{position:sticky;top:14px}
 .wk-side .wk-d{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 34px;align-items:start;padding-bottom:4px}
@@ -305,7 +306,22 @@ button.wk:hover .wk-n{color:var(--flag)}
 .bb-top{grid-template-columns:minmax(0,1.9fr) minmax(0,1fr)}.bb-top>:only-child{grid-column:1/-1}
 .bb-top .bb-hl{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-@media (max-width:899px){.cols,.cols.idle,.cols.solo{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-template-areas:none;gap:0}.idle .recent,.idle .main,.idle .rail,.solo .main,.solo .rail,.solo .low{grid-area:auto}.desk{display:none}.rail{margin-top:24px}}
+/* games: with something on, the tiles lead, what's next runs down the side, and the rest sits below. Otherwise what's coming leads. */
+@media (max-width:899px){.desk{display:none}.strip.six{grid-template-columns:repeat(3,minmax(0,1fr))}.strip.six .cell:nth-child(3n+1){border-left:0}.strip.six .cell:nth-child(n+4){border-top:1px solid var(--line)}}
+@media (min-width:900px){
+.cols{display:grid;gap:0 18px;align-items:start}
+.cols>.main{grid-area:main}.cols>.rail{grid-area:rail}.cols>.low{grid-area:low;margin-top:24px}.cols>.recent{grid-area:recent}.cols>.older{grid-area:older}
+.playing{grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:auto 1fr;grid-template-areas:"main rail" "low rail"}
+.idle{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;grid-template-areas:"main recent" "main older" "main rail"}
+.idle.over{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto 1fr;grid-template-areas:"recent rail" "older rail"}
+.idle>.recent+*+.older,.idle>.recent+.older{margin-top:24px}
+}
+@media (min-width:900px) and (max-width:1499px){.idle.mid>.rail{margin-top:24px}}
+@media (min-width:1200px){.low{display:grid;gap:0 18px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.low>section>.sec:first-child{margin-top:0}.low>.how,.low>section:only-of-type{grid-column:1/-1}}
+@media (min-width:1500px){
+.playing{grid-template-columns:minmax(0,1fr) 420px}
+.idle.mid{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr;grid-template-areas:"main recent rail" "main older rail"}
+}
 @media (min-width:641px) and (max-width:860px){.top{gap:14px}.tabs{gap:0}.tabs svg{display:none}.tabs button{padding:13px 9px 12px}}
 @media (min-width:641px) and (max-width:720px){.top h1 span{display:none}}
 @media (max-width:640px){
@@ -1863,7 +1879,7 @@ const LegRow = ({ n, tag }) => h('div.leg.' + n.st, null,
   h('span.lg-v.tnum', null, n.v), n.st === 'live' || n.st === 'pre' ? h('span.lg-p.tnum', null, n.p != null ? chance(n.p) : '') : h('span.lg-p'),
   n.bar ? h(LegBar, { R: n.bar }) : null);
 // One ticket. With gid it's shown inside that game: its legs there in full, the rest on one line.
-function Ticket({ T, gid, open }) {
+function Ticket({ T, gid }) {
   const { b, st } = T, [more, setMore] = useState(false), multi = T.gids.length > 1, at = (r) => (r.g ? r.g.away + ' at ' + r.g.home : ''), views = T.legs.map((r) => ({ r, n: legView(r) }));
   const pay = h('span.tk-pay.tnum', null, cash(b.stake) + (b.bonus ? ' bonus' : '') + ARROW + cash(b.toPay));
   if (st !== 'open') {
@@ -1884,8 +1900,7 @@ function Ticket({ T, gid, open }) {
         left.map((x, i) => h(LegRow, { key: i, n: x.n, tag: multi && !gid ? at(x.r) + (x.n.st === 'pre' ? ', ' + kickText(x.r.g) : '') : '' })),
         hit.length ? h('div.lg-hit', null, hit.map((x, i) => h('span', { key: i }, h('i.' + x.n.st, null, MARK[x.n.st]), x.n.t))) : null,
         rest.length ? h('div.lg-rest', null, 'Also needs ', rest.map((x, i) => h('span.' + x.n.st, { key: i }, i ? ', ' : '', x.n.st === 'won' || x.n.st === 'lost' ? MARK[x.n.st] + ' ' : '', legWhere(x.r) + (x.n.st === 'pre' && x.r.g ? ' (' + kickText(x.r.g) + ')' : x.n.st === 'live' ? ' (' + chance(x.n.p) + ')' : '')))) : null,
-        (b.voided || []).length ? h('div.lg-hit', null, b.voided.map((v, i) => h('span', { key: i }, h('i.void', null, MARK.void), v.desc + ' (void)'))) : null),
-    b.note && open ? h('div.hint', null, b.note) : null);
+        (b.voided || []).length ? h('div.lg-hit', null, b.voided.map((v, i) => h('span', { key: i }, h('i.void', null, MARK.void), v.desc + ' (void)'))) : null));
 }
 // the pool and survivor picks on a game, each with its chance right now
 const PickChips = ({ a }) => {
@@ -1967,18 +1982,18 @@ function Feed({ items }) {
 }
 
 // Tiles dealt out across as many columns as fit, so a short one never leaves a hole beside a tall one.
-function Columns({ min, items, box, sizes }) {
+function Columns({ min, items, sizes }) {
   const ref = useRef(null), [n, setN] = useState(1);
   useEffect(() => { const el = ref.current; if (!el || typeof ResizeObserver === 'undefined') return undefined; const ro = new ResizeObserver(() => { const w = el.clientWidth; if (w > 100) setN(Math.max(1, Math.floor((w + 14) / (min + 14)))); }); ro.observe(el); return () => ro.disconnect(); }, [min]);
   // each item goes to the shortest column so far, going by its rough height
   const cols = Array.from({ length: Math.min(n, items.length) || 1 }, () => ({ t: 0, xs: [] }));
   items.forEach((x, i) => { const c = cols.reduce((a, b) => (b.t < a.t ? b : a)); c.xs.push(x); c.t += sizes ? sizes[i] : 1; });
-  return h('div.tiles' + (box ? '.boxed' : ''), { ref }, cols.map((c, i) => h('div', { key: i }, c.xs)));
+  return h('div.tiles', { ref }, cols.map((c, i) => h('div', { key: i }, c.xs)));
 }
 // about how tall a ticket is, in pixels
 function tkSize(T, gid) {
   const xs = T.legs.filter((r) => !gid || (r.g && r.g.id === gid)), left = xs.filter((r) => r.st === 'open');
-  return 74 + (T.legs.length > 1 ? left.reduce((t, r) => t + (legView(r).bar ? 49 : 25), 0) + (left.length < T.legs.length ? 28 : 0) : 0) + (T.b.note && !gid ? 18 : 0);
+  return 74 + (T.legs.length > 1 ? left.reduce((t, r) => t + (legView(r).bar ? 49 : 25), 0) + (left.length < T.legs.length ? 28 : 0) : 0);
 }
 
 // ---------- games: what's on, what's next, what's done ----------
@@ -1992,31 +2007,81 @@ function useAwake(on) {
     return () => { alive = false; document.removeEventListener('visibilitychange', back); if (lock) lock.release().catch(() => {}); };
   }, [on]);
 }
-const FinalRow = ({ a }) => h('div.fr', null, h(Score, { g: a.g, size: 18 }),
-  h('span.fr-p', null, a.items.filter((i) => i.kind !== 'bet').map((i) => h('span', { key: i.key, title: i.what }, i.who + ' ', h('b.' + (i.res === true ? 'ok' : i.res === false ? 'bad' : 'muted'), null, i.res === true ? MARK.won : i.res === false ? MARK.lost : MARK.void)))),
-  h('span.fr-n', null, a.bets.some((i) => i.T.st !== 'open') ? Signed(a.pnl) : null));
+// a finished game, with the tickets it settled under it (tap one for its legs)
+const lastGid = (T, M) => T.gids.slice().sort((x, y) => kickAt(M.byId[y]) - kickAt(M.byId[x]))[0];
+const settledOn = (a, M) => a.bets.filter((i) => i.T.st !== 'open' || (i.T.waiting && lastGid(i.T, M) === a.g.id)).sort((x, y) => (y.T.net || 0) - (x.T.net || 0));
+function FinalRow({ a, M }) {
+  const tk = settledOn(a, M);
+  return h('div.fr', null, h(Score, { g: a.g, size: 18 }),
+    h('span.fr-p', null, a.items.filter((i) => i.kind !== 'bet').map((i) => h('span', { key: i.key, title: i.what }, i.who + ' ', h('b.' + (i.res === true ? 'ok' : i.res === false ? 'bad' : 'muted'), null, i.res === true ? MARK.won : i.res === false ? MARK.lost : MARK.void)))),
+    h('span.fr-n', null, tk.length > 1 ? Signed(a.pnl) : null),
+    tk.length ? h('div.fr-t', null, tk.map((i) => h(Ticket, { key: i.key, T: i.T, gid: a.g.id }))) : null);
+}
+// a bet on a game that hasn't started: the ticket, or its one leg here when the rest is elsewhere
+function BetLine({ T, gid }) {
+  const here = T.legs.filter((r) => r.g && r.g.id === gid), one = T.legs.length > 1 && here.length === 1;
+  return h('span.nx-b', null, h(Book, { b: T.b.book }), h('span', null, h('b', null, one ? legText(here[0].l) : betName(T.b)), T.legs.length > 1 ? h('span.muted', null, ' ' + (one ? betName(T.b) : here.map((r) => legText(r.l)).join(', '))) : null),
+    h('b.tnum', null, T.priced ? chance(T.P) : ''), h('span.tk-pay.tnum', null, cash(T.b.stake) + (T.b.bonus ? ' bonus' : '') + ARROW + cash(T.b.toPay)));
+}
 function UpRow({ a, onOpen }) {
-  const g = a.g, xs = a.items.filter((i) => i.kind !== 'bet'), n = a.bets.length;
+  const g = a.g, xs = a.items.filter((i) => i.kind !== 'bet');
   return h('button.nx', { onClick: onOpen, title: 'Show this game' },
     h('span.nx-m', null, h(Logo, { t: g.away, size: 20 }), g.away, h('span.at', null, 'at'), h(Logo, { t: g.home, size: 20 }), g.home),
     a.v.pcls === 'plate.dead' ? h('span.dim', null, xs.length ? 'Everyone has it' : 'No picks yet') : h(Plate, { v: a.v, sm: true }),
-    h('span.nx-s', null, xs.map((i) => i.who + ' ' + i.short).concat(n ? [plural(n, 'bet')] : []).join(' \u00b7 ') || lineText(g)),
-    a.sw && a.sw[0].v - a.sw[1].v >= 1 ? h('span.nx-d.tnum', { title: a.sw[0].label + ' / ' + a.sw[1].label }, h('span.ok', null, evText(a.sw[0].v)), ' ', h('span.bad', null, evText(a.sw[1].v))) : h('span.nx-d.dim', null, lineText(g)));
+    h('span.nx-s', null, xs.map((i) => i.who + ' ' + i.short).join(' \u00b7 ') || lineText(g)),
+    a.sw && a.sw[0].v - a.sw[1].v >= 1 ? h('span.nx-d.tnum', { title: a.sw[0].label + ' / ' + a.sw[1].label }, h('span.ok', null, evText(a.sw[0].v)), ' ', h('span.bad', null, evText(a.sw[1].v))) : h('span.nx-d.dim', null, lineText(g)),
+    a.bets.filter((i) => i.T.st === 'open').map((i) => h(BetLine, { key: i.key, T: i.T, gid: g.id })));
 }
-function strip(data, M) {
-  const T = (data.bets || []).filter((b) => (b.legs || []).some((l) => l.kind === 'game' && M.byId[l.game])).map(M.ticket), open = T.filter((x) => x.st === 'open'), done = T.filter((x) => x.st !== 'open'), worth = open.reduce((t, x) => t + (x.worth || 0), 0), net = done.reduce((t, x) => t + x.net, 0);
-  const cells = [Stat(open.length ? bigCash(worth) : 'None', open.length ? plural(open.length, 'open bet') : 'open bets', 'w'), Stat(done.length ? Signed(net, bigS) : '\u2013', 'this week', 'n')];
+// ---------- bets: this week's, the season's, and the futures ----------
+const sumOf = (xs, f) => xs.reduce((t, x) => t + f(x), 0);
+// a future at today's DraftKings price; without one, at the price you got less the book's cut
+function futureView(b, futs, W) {
+  const L = b.legs || [], now = L.length === 1 ? futNow(L[0], futs) : null, f = futFair(b, futs), dead = L.some((l) => l.kind === 'future' && futDone(l, futs) === 'lost');
+  return { b, dead, now, worth: dead ? 0 : f != null ? f : (Number(b.toPay) || 0) * betProb(b, W), cost: b.bonus ? 0 : Number(b.stake) || 0 };
+}
+function betBook(data, M, results, prev, futs) {
+  const onWeek = (b) => (b.legs || []).some((l) => l.kind === 'game' && M.byId[l.game]), week = (data.bets || []).filter(onWeek).map(M.ticket), open = week.filter((t) => t.st === 'open'), done = week.filter((t) => t.st !== 'open');
+  const others = (data.bets || []).filter((b) => !onWeek(b) && b.status === 'open'), isFut = (b) => (b.legs || []).length && b.legs.every((l) => l.kind === 'future' || l.kind === 'other'), fut = others.filter(isFut).map((b) => futureView(b, futs, data.weights));
+  // season: the archive, last week if the archive hasn't caught up, and what has settled this week
+  const arch = ((results && results.weeks) || []).filter((w) => w.bets && Number(w.week) !== Number(data.week)), late = prev && Number(prev.week) !== Number(data.week) && !arch.some((w) => Number(w.week) === Number(prev.week)) ? weekFromLive(prev).bets || [] : [];
+  const net = sumOf(done, (t) => t.net), season = sumOf(arch, (w) => sumOf(w.bets, (b) => Number(b.net) || 0)) + sumOf(late, (b) => b.net || 0) + net;
+  return { open, done, net, season, alive: fut.filter((f) => !f.dead), dead: fut.filter((f) => f.dead), odd: others.filter((b) => !isFut(b)) };
+}
+// the headline numbers: open bets, this week, the season, each pool, the futures
+function strip(data, M, B, ready) {
+  const { open, done, alive } = B, cells = [
+    Stat(open.length ? bigCash(sumOf(open, (t) => t.worth || 0)) : 'None', open.length ? plural(open.length, 'open bet') + ', ' + cash(sumOf(open, (t) => (t.b.bonus ? 0 : Number(t.b.stake) || 0))) + ' in' : 'open bets', 'o'),
+    Stat(done.length ? Signed(B.net, bigS) : '\u2013', 'this week' + (done.length ? ', ' + done.filter((t) => t.st === 'won').length + '\u2013' + done.filter((t) => t.st === 'lost').length : ''), 'w'),
+    Stat(ready ? Signed(B.season, bigS) : '\u2013', 'season', 's')];
   ['spread', 'pickem'].forEach((w) => { const P = M.pool(w); if (P.me < 0 || !P.players.length) return; const ppw = Number((data.leagues[w] || {}).ptsPerWin) || 1, mine = P.pts[data.me[w]] * ppw, top = Math.max(...P.players.filter((_, j) => j !== P.me).map((p) => P.pts[p] * ppw)); cells.push(Stat(winPct(P.win[P.me]), 'to win ' + (w === 'spread' ? 'CBS' : 'ESPN') + ', ' + (mine > top ? 'up ' + (mine - top) : mine < top ? 'down ' + (top - mine) : 'tied'), w)); });
-  return h('div.strip', null, cells);
+  if (alive.length) cells.push(Stat(bigCash(sumOf(alive, (f) => f.worth)), plural(alive.length, 'future') + ', ' + cash(sumOf(alive, (f) => f.cost)) + ' in', 'f'));
+  return h('div.strip.six', { style: { '--n': cells.length } }, cells);
 }
+function Futures({ B, futs }) {
+  const [open, setOpen] = useState({}), { alive, dead, odd } = B, src = futs && Object.values(futs.mk)[0];
+  const keyOf = (f) => { const L = f.b.legs; return L.length === 1 ? L[0].team + ' ' + (L[0].desc || '') : f.b.desc; }, groups = [];
+  alive.forEach((f) => { const k = keyOf(f), g = groups.find((x) => x.k === k); if (g) g.fs.push(f); else groups.push({ k, fs: [f] }); });
+  groups.sort((x, y) => sumOf(y.fs, (f) => f.worth) - sumOf(x.fs, (f) => f.worth));
+  if (!alive.length && !dead.length && !odd.length) return null;
+  return h('section.futs', null,
+    odd.length ? h(React.Fragment, null, h('div.sec', null, h('h2', null, 'Waiting to settle')), h('div.list', null, odd.map((b) => h('div.fu', { key: b.id }, h(Book, { b: b.book }), h('span.fu-n', null, b.desc), h('span.tnum', null, cash(b.stake) + ARROW + cash(b.toPay)))))) : null,
+    alive.length || dead.length ? h('div.sec', null, h('h2', null, 'Futures'), src ? h('span.muted', null, 'at today\u2019s ' + src.book + ' prices') : null) : null,
+    groups.length ? h('div.list', null, groups.map((G) => { const w = sumOf(G.fs, (f) => f.worth), c = sumOf(G.fs, (f) => f.cost), pay = sumOf(G.fs, (f) => Number(f.b.toPay) || 0), n = G.fs[0].now, many = G.fs.length > 1; return h('div', { key: G.k },
+      h(many ? 'button.fu' : 'div.fu', many ? { onClick: () => setOpen(Object.assign({}, open, { [G.k]: !open[G.k] })), 'aria-expanded': open[G.k] ? 'true' : 'false' } : null,
+        h(Logo, { t: (G.fs[0].b.legs[0] || {}).team, size: 22 }), h('span.fu-n', null, h('b', null, G.k), h('span.hint' + (n && n.done ? '.ok' : ''), null, (n && n.done ? 'Won. Tell me when it pays' : n ? fmtAm(n.odds) + ', ' + pctText(n.p) + ' to win' : 'at the price you got') + (many ? ', ' + G.fs.length + ' tickets' : ''))),
+        h('span.fu-p.tnum.hint', null, cash(sumOf(G.fs, (f) => Number(f.b.stake) || 0)) + ARROW + cash(pay)), h('span.fu-w.tnum', null, h('b', null, cash(w)), Signed(w - c, evText))),
+      many && open[G.k] ? G.fs.map((f) => h('div.fu.sub', { key: f.b.id }, h(Book, { b: f.b.book }), h('span.fu-n.hint', null, f.b.desc + (f.b.placed ? ', ' + f.b.placed : '')), h('span.tnum.hint', null, cash(f.b.stake) + ARROW + cash(f.b.toPay)))) : null); })) : null,
+    dead.length ? h('p.hint', null, 'Out: ' + [...new Set(dead.map(keyOf))].join(', ') + ' (' + plural(dead.length, 'ticket') + ', ' + cash(sumOf(dead, (f) => f.cost)) + ' cash). They settle after the season.') : null);
+}
+
 const HowTo = () => h('details.how', null, h('summary', null, 'How to read this'),
   h('ul', null,
     h('li', null, h('b', null, 'Percentages'), ' are the chance a pick, leg or ticket hits from here. Each live game is played out 2,400 times from its score, clock and field position, matched to DraftKings\u2019 live line.'),
     h('li', null, h('b', null, 'The green and red dollars'), ' are what the best and worst result would do to everything you have on that game, from where you stand now. Pools count as your share of the pot.'),
     h('li', null, h('b', null, 'Since kickoff'), ' is how far the game has already moved you.'),
     h('li', null, h('b', null, 'Leg bars'), h('span.key', null, h('i.k1'), 'so far', h('i.k2'), 'projected finish', h('i.k3'), 'your number', h('i.k4'), 'winning side'))));
-function GamesTab({ data, M, feed, note, onBets }) {
-  const [openId, setOpenId] = useState({}), [awake, setAwake] = useState(false), [allFin, setAllFin] = useState(null);
+function GamesTab({ data, M, feed, note, results, prev, futs }) {
+  const [openId, setOpenId] = useState({}), [awake, setAwake] = useState(false), [allFin, setAllFin] = useState(false);
   const canFull = typeof document !== 'undefined' && typeof document.documentElement.requestFullscreen === 'function', canWake = typeof navigator !== 'undefined' && !!navigator.wakeLock;
   const [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 30000), f = () => { if (!document.fullscreenElement) setAwake(false); }; document.addEventListener('fullscreenchange', f); return () => { clearInterval(t); document.removeEventListener('fullscreenchange', f); }; }, []);
@@ -2026,67 +2091,34 @@ function GamesTab({ data, M, feed, note, onBets }) {
   const slots = []; next.forEach((a) => { const s = slots[slots.length - 1]; if (s && kickAt(s[0].g) === kickAt(a.g)) s.push(a); else slots.push([a]); });
   // nothing on: the next kickoff shows in full when it's a game or two
   const first = !live.length && slots.length && slots[0].length <= 2 ? slots[0].map((a) => a.g.id) : [], isOpen = (id) => (openId[id] != null ? openId[id] : first.indexOf(id) >= 0), flip = (id, v) => setOpenId(Object.assign({}, openId, { [id]: v }));
-  // a game or two on: what has happened sits under the tiles and what's next beside them, so neither side runs long
-  const solo = live.length > 0 && hot.length <= 2 && slots.length > 0;
-  const showFin = allFin != null ? allFin : !live.length || fin.length <= 3, tot = live.reduce((t, a) => t + a.mv, 0);
+  const on = live.length > 0, tot = live.reduce((t, a) => t + a.mv, 0), B = betBook(data, M, results, prev, futs);
   const rec = (list, k) => { let w = 0, l = 0; list.forEach((a) => a.items.forEach((i) => { if (i.key === k) { if (i.res === true) w++; else if (i.res === false) l++; } })); return w + l ? w + '\u2013' + l : ''; };
   const full = () => { if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); setAwake(false); } else { document.documentElement.requestFullscreen().catch(() => {}); setAwake(true); } };
-  const upNext = slots.length ? h('section', { key: 'up' }, h('div.sec', null, h('h2', null, live.length ? 'Up next' : 'Coming up')),
+  const upNext = slots.length ? h('section', { key: 'up' }, h('div.sec', null, h('h2', null, on ? 'Up next' : 'Coming up')),
     slots.map((s, i) => h('div.slot', { key: i }, h('h3', null, kickText(s[0].g)), h('div.ups', null, s.map((a) => (isOpen(a.g.id) ? h(GameTile, { key: a.g.id, a, onClose: () => flip(a.g.id, false) }) : h(UpRow, { key: a.g.id, a, onOpen: () => flip(a.g.id, true) }))))))) : null;
-  const recent = live.length ? [] : fin.filter((a) => a.g.lv && a.g.lv.date && Date.now() - Date.parse(a.g.lv.date) < 18 * 3600000), older = fin.filter((a) => recent.indexOf(a) < 0);
-  const finBox = (list, title, key) => (list.length ? h('section', { key }, h('div.sec', null, h('h2', null, title), h('span.muted', null, [rec(list, 'spread') ? 'CBS ' + rec(list, 'spread') : '', rec(list, 'pickem') ? 'ESPN ' + rec(list, 'pickem') : ''].filter(Boolean).join(', ')), live.length && list.length > 3 ? h('button.link', { onClick: () => setAllFin(!showFin) }, showFin ? 'Hide' : 'Show ' + list.length) : null), showFin ? h('div.frs', null, list.map((a) => h(FinalRow, { key: a.g.id, a }))) : null) : null);
-  return h('div.games' + (live.length ? '.on' : ''), null,
+  const recent = on ? [] : fin.filter((a) => a.g.lv && a.g.lv.date && Date.now() - Date.parse(a.g.lv.date) < 18 * 3600000), older = fin.filter((a) => recent.indexOf(a) < 0);
+  // while games are on, a long list of finals keeps to the ones that settled a bet
+  const finBox = (list, title) => { if (!list.length) return null; const long = on && list.length > 3, xs = long && !allFin ? list.filter((a) => settledOn(a, M).length) : list; return h('section', null, h('div.sec', null, h('h2', null, title), h('span.muted', null, [rec(list, 'spread') ? 'CBS ' + rec(list, 'spread') : '', rec(list, 'pickem') ? 'ESPN ' + rec(list, 'pickem') : ''].filter(Boolean).join(', ')), long && (allFin || xs.length < list.length) ? h('button.link', { onClick: () => setAllFin(!allFin) }, allFin ? 'Show fewer' : 'All ' + list.length) : null), xs.length ? h('div.frs', null, xs.map((a) => h(FinalRow, { key: a.g.id, a, M }))) : null); };
+  // Latest sits under the tiles with a game or two on, and heads the side column with more. The rest goes wherever leaves no hole.
+  const few = on && hot.length <= 2 && slots.length > 0, latest = h(Feed, { items: feed.items }), fut = h(Futures, { B, futs });
+  return h('div.games' + (on ? '.on' : ''), null,
     note || null,
-    strip(data, M),
-    live.length ? h('div.sec.sec-live', null, h('h2', null, 'Live'), live.length > 1 && Math.abs(tot) >= 0.5 ? h('span.muted', null, Signed(tot, evText), ' since kickoff') : null,
+    strip(data, M, B, !!results),
+    on ? h('div.sec.sec-live', null, h('h2', null, 'Live'), live.length > 1 && Math.abs(tot) >= 0.5 ? h('span.muted', null, Signed(tot, evText), ' since kickoff') : null,
       h('span.sec-r', null, h(RZWatchCtl, { n: live.length }), canFull ? h('button.btn.sm.desk', { onClick: full, title: 'Fill the screen and keep it awake' }, 'Full screen') : null, canWake && !canFull ? h('button.btn.sm' + (awake ? '.primary' : ''), { onClick: () => setAwake(!awake), 'aria-pressed': awake ? 'true' : 'false' }, awake ? 'Staying awake' : 'Keep screen on') : null)) : null,
     h(RZWatchStrip, { M }),
-    h('div.cols' + (solo ? '.solo' : live.length ? '' : '.idle'), null,
-      recent.length ? h('div.recent', null, finBox(recent, 'Just finished', 'r')) : null,
+    on ? h('div.cols.playing', null,
       h('div.main', null,
         hot.length ? h(Columns, { min: 376, items: hot.map((a) => h(GameTile, { key: a.g.id, a, flash: feed.flash[a.g.id] })), sizes: hot.map((a) => 215 + a.bets.reduce((t, i) => t + tkSize(i.T, a.g.id), 0)) }) : null,
         calm.length ? h('p.calm', null, 'Also on, nothing riding: ' + calm.map((a) => a.g.away + ' ' + a.g.awayScore + '\u2013' + a.g.homeScore + ' ' + a.g.home + (a.g.clock ? ' (' + a.g.clock + ')' : '')).join(', ')) : null,
-        solo ? h(Feed, { items: feed.items }) : null, live.length ? null : upNext),
-      h('aside.rail', null, solo ? null : h(Feed, { items: feed.items }), live.length ? upNext : null, solo ? null : finBox(older, recent.length ? 'Earlier' : 'Final', 'f'), solo ? null : h(HowTo)),
-      solo ? h('div.low', null, finBox(older, 'Final', 'f'), h(HowTo)) : null));
-}
-
-// ---------- bets ----------
-// a future at today's DraftKings price; without one, at the price you got less the book's cut
-function futureView(b, futs, W) {
-  const L = b.legs || [], now = L.length === 1 ? futNow(L[0], futs) : null, f = futFair(b, futs), dead = L.some((l) => l.kind === 'future' && futDone(l, futs) === 'lost');
-  return { b, dead, now, worth: dead ? 0 : f != null ? f : (Number(b.toPay) || 0) * betProb(b, W), priced: f != null, cost: b.bonus ? 0 : Number(b.stake) || 0 };
-}
-function BetsTab({ data, M, results, prev, futs }) {
-  const [showFin, setShowFin] = useState(true), [openF, setOpenF] = useState({});
-  const week = (data.bets || []).filter((b) => (b.legs || []).some((l) => l.kind === 'game' && M.byId[l.game])).map(M.ticket), open = week.filter((t) => t.st === 'open').sort((x, y) => (y.live - x.live) || (x.live ? y.worth - x.worth : kickAt(M.byId[x.gids[0]]) - kickAt(M.byId[y.gids[0]])));
-  const when = (t) => Math.max(...t.gids.map((id) => kickAt(M.byId[id]))), done = week.filter((t) => t.st !== 'open').sort((x, y) => when(y) - when(x) || y.net - x.net);
-  const ids = new Set(week.map((t) => t.b.id)), others = (data.bets || []).filter((b) => !ids.has(b.id) && b.status === 'open'), fut = others.filter((b) => (b.legs || []).length && b.legs.every((l) => l.kind === 'future' || l.kind === 'other')).map((b) => futureView(b, futs, data.weights)), odd = others.filter((b) => !fut.some((f) => f.b === b));
-  const alive = fut.filter((f) => !f.dead), dead = fut.filter((f) => f.dead), sum = (xs, f) => xs.reduce((t, x) => t + f(x), 0);
-  // season: the archive, last week if the archive hasn't caught up, and what has settled this week
-  const arch = ((results && results.weeks) || []).filter((w) => w.bets && Number(w.week) !== Number(data.week)), prevNet = prev && !arch.some((w) => Number(w.week) === Number(prev.week)) ? sum(weekFromLive(prev).bets || [], (b) => b.net || 0) : 0, netW = sum(done, (t) => t.net), season = sum(arch, (w) => sum(w.bets, (b) => Number(b.net) || 0)) + prevNet + netW;
-  const futKey = (f) => { const L = f.b.legs; return L.length === 1 ? L[0].team + ' ' + (L[0].desc || '') : f.b.desc; }, groups = [];
-  alive.forEach((f) => { const k = futKey(f), g = groups.find((x) => x.k === k); if (g) g.fs.push(f); else groups.push({ k, fs: [f] }); });
-  groups.sort((x, y) => sum(y.fs, (f) => f.worth) - sum(x.fs, (f) => f.worth));
-  const src = futs && Object.values(futs.mk)[0];
-  return h('div.stack', null,
-    h('div.strip', null,
-      Stat(open.length ? bigCash(sum(open, (t) => t.worth || 0)) : 'None', open.length ? plural(open.length, 'open bet') + ', ' + cash(sum(open, (t) => (t.b.bonus ? 0 : Number(t.b.stake) || 0))) + ' in' : 'open this week', 'o'),
-      Stat(done.length ? Signed(netW, bigS) : '\u2013', 'Week ' + data.week + (done.length ? ', ' + done.filter((t) => t.st === 'won').length + '\u2013' + done.filter((t) => t.st === 'lost').length : ''), 'w'),
-      Stat(Signed(season, bigS), 'season', 's'),
-      Stat(alive.length ? bigCash(sum(alive, (f) => f.worth)) : 'None', alive.length ? plural(alive.length, 'future') + ', ' + cash(sum(alive, (f) => f.cost)) + ' in' : 'futures', 'f')),
-    h('div.bcols' + (open.length > 2 ? '.many' : open.length ? '.few' : ''), null,
-    open.length ? h('section', null, h('div.sec', null, h('h2', null, 'Open')), h(Columns, { min: 320, items: open.map((T) => h(Ticket, { key: T.b.id, T, open: true })), box: true, sizes: open.map((T) => tkSize(T)) })) : h('p.empty', null, 'No open Week ' + data.week + ' bets. Send me a slip and it shows up here.'),
-    h('div.brest', null,
-    done.length ? h('section', null, h('div.sec', null, h('h2', null, 'Settled'), h('span.muted', null, 'Week ' + data.week), done.length > 4 ? h('button.link', { onClick: () => setShowFin(!showFin) }, showFin ? 'Hide' : 'Show ' + done.length) : null), showFin ? h('div.list', null, done.map((T) => h(Ticket, { key: T.b.id, T }))) : null) : null,
-    odd.length ? h('section', null, h('div.sec', null, h('h2', null, 'Waiting to settle')), h('div.list', null, odd.map((b) => h('div.fu', { key: b.id }, h(Book, { b: b.book }), h('span.fu-n', null, b.desc), h('span.tnum', null, cash(b.stake) + ARROW + cash(b.toPay)))))) : null,
-    alive.length || dead.length ? h('section', null, h('div.sec', null, h('h2', null, 'Futures'), src ? h('span.muted', null, 'at today\u2019s ' + src.book + ' prices') : null),
-      h('div.list', null, groups.map((G) => { const w = sum(G.fs, (f) => f.worth), c = sum(G.fs, (f) => f.cost), pay = sum(G.fs, (f) => Number(f.b.toPay) || 0), n = G.fs[0].now, many = G.fs.length > 1; return h('div', { key: G.k },
-        h(many ? 'button.fu' : 'div.fu', many ? { onClick: () => setOpenF(Object.assign({}, openF, { [G.k]: !openF[G.k] })), 'aria-expanded': openF[G.k] ? 'true' : 'false' } : null,
-          h(Logo, { t: (G.fs[0].b.legs[0] || {}).team, size: 22 }), h('span.fu-n', null, h('b', null, G.k), h('span.hint' + (n && n.done ? '.ok' : ''), null, (n && n.done ? 'Won. Tell me when it pays' : n ? fmtAm(n.odds) + ', ' + pctText(n.p) + ' to win' : 'at the price you got') + (many ? ', ' + G.fs.length + ' tickets' : ''))),
-          h('span.fu-p.tnum.hint', null, cash(sum(G.fs, (f) => Number(f.b.stake) || 0)) + ARROW + cash(pay)), h('span.fu-w.tnum', null, h('b', null, cash(w)), Signed(w - c, evText))),
-        many && openF[G.k] ? G.fs.map((f) => h('div.fu.sub', { key: f.b.id }, h(Book, { b: f.b.book }), h('span.fu-n.hint', null, f.b.desc + (f.b.placed ? ', ' + f.b.placed : '')), h('span.tnum.hint', null, cash(f.b.stake) + ARROW + cash(f.b.toPay)))) : null); })),
-      dead.length ? h('p.hint', null, 'Out: ' + [...new Set(dead.map(futKey))].join(', ') + ' (' + plural(dead.length, 'ticket') + ', ' + cash(sum(dead, (f) => f.cost)) + ' cash). They settle after the season.') : null) : null)));
+        few ? latest : null),
+      h('aside.rail', null, few ? null : latest, upNext, slots.length ? null : h(React.Fragment, null, finBox(fin, 'Final'), fut, h(HowTo))),
+      slots.length ? h('div.low', null, finBox(fin, 'Final'), fut, h(HowTo)) : null)
+    : h('div.cols.idle' + (!slots.length ? '.over' : fin.length ? '.mid' : ''), null,
+      recent.length ? h('div.recent', null, finBox(recent, 'Just finished')) : null,
+      slots.length ? h('div.main', null, upNext) : null,
+      older.length ? h('div.older', null, finBox(older, recent.length ? 'Earlier' : 'Final')) : null,
+      h('div.rail', null, fut, h(HowTo))));
 }
 
 // ---------- pools ----------
@@ -2238,7 +2270,7 @@ function seasonWeeks(data, results, prev) {
 }
 function ResultsTab({ data, results, prev }) {
   const weeks = useMemo(() => seasonWeeks(data, results, prev), [results, data, prev]), [sel, setSel] = useState(null);
-  const [pane, setPane] = useState('bets'), wide = useMedia('(min-width:1200px)'); // opens on the breakdown
+  const [pane, setPane] = useState('bets'), wide = useMedia('(min-width:1200px)'); // opens on the breakdown; the switch stays put above both views
   if (results === undefined) return h('p.empty', null, 'Loading results\u2026');
   if (!weeks.length) return h('p.empty', null, 'No finished games yet this season.');
   const last = weeks[weeks.length - 1], tracked = weeks.filter((w) => w.betSum), sum = (f) => tracked.reduce((t, w) => t + f(w.betSum), 0), up = (g) => (g == null ? '' : g > 0 ? ', up ' + g : g < 0 ? ', down ' + -g : ', tied');
@@ -2247,8 +2279,8 @@ function ResultsTab({ data, results, prev }) {
   // with room, the week you pick opens beside the list instead of inside it
   const at = sel == null && wide ? last.week : sel, shown = wide ? weeks.find((w) => w.week === at) : null;
   return h('div.stack', null,
-    pane === 'bets' ? null : h('div.strip', null, cell('spread', 'CBS'), cell('pickem', 'ESPN'), tracked.length ? Stat(Signed(sum((b) => b.net), bigS), 'bets, ' + sum((b) => b.won) + '\u2013' + sum((b) => b.lost), 'b') : null, tracked.length ? Stat(bigCash(sum((b) => b.staked)), 'staked', 'k') : null),
     h('div.seg', { role: 'tablist', 'aria-label': 'Results view' }, [['bets', 'Betting breakdown'], ['weeks', 'Week by week']].map(([k, l]) => h('button' + (pane === k ? '.on' : ''), { key: k, role: 'tab', 'aria-selected': pane === k ? 'true' : 'false', onClick: () => setPane(k) }, l))),
+    pane === 'bets' ? null : h('div.strip', null, cell('spread', 'CBS'), cell('pickem', 'ESPN'), tracked.length ? Stat(Signed(sum((b) => b.net), bigS), 'bets, ' + sum((b) => b.won) + '\u2013' + sum((b) => b.lost), 'b') : null, tracked.length ? Stat(bigCash(sum((b) => b.staked)), 'staked', 'k') : null),
     pane === 'bets' ? h(BetBreakdown, { weeks, data, note: results && results.notes && results.notes.bets }) : h('div.wkcols', null, h('section.panel.wks', null,
       h('div.wk.wk-h', null, h('span', null, ''), h('span', null, 'CBS'), h('span', null, 'ESPN'), h('span.rt', null, 'Bets')),
       weeks.slice().reverse().map((Wk) => { const on = at === Wk.week, B = Wk.betSum; return h('div', { key: Wk.week },
@@ -3332,7 +3364,6 @@ const BOX_CACHE = {};
 // tabs, each with its icon's paths (24 x 24, stroked)
 const TABS = [
   ['games', 'Games', ['M4 20C3 14 4.6 9.4 7.5 6.5S14 3 20 4c1 6-.6 10.6-3.5 13.5S10 21 4 20z', 'M9.5 14.5l5-5M10.3 11.7l2 2M11.7 10.3l2 2']],
-  ['bets', 'Bets', ['M3.5 8a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z', 'M14.5 6v2.2M14.5 10.9v2.2M14.5 15.8V18']],
   ['pools', 'Pools', ['M8 4h8v6a4 4 0 0 1-8 0z', 'M8 5.5H4.5V7A3.5 3.5 0 0 0 8 10.5M16 5.5h3.5V7A3.5 3.5 0 0 1 16 10.5', 'M12 14v3M8.5 20h7M10.3 20l.4-3h2.6l.4 3']],
   ['picks', 'Picks', ['M4 6.5L5.5 8l3-3M4 12.5L5.5 14l3-3M4 18.5L5.5 20l3-3', 'M12 6.5h8M12 12.5h8M12 18.5h8']],
   ['results', 'Results', ['M4 20h16', 'M7 16.5v-4M12 16.5V6M17 16.5V9.5']],
@@ -3515,8 +3546,7 @@ function App() {
       h('button.fresh' + (stale || liveErr ? '.stale' : '') + (busy ? '.spin' : ''), { onClick: doRefresh, title: 'Refresh now' }, liveErr ? 'Scores unavailable' : liveAt ? (stale ? 'Scores from ' : '') + liveAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'Loading', h('i', { 'aria-hidden': 'true' }, '\u21bb'))),
     !loaded || (tab === 'games' && !tickN && !liveErr && !waited) ? h('p.empty', null, 'Loading scores\u2026')
       : h(Boundary, { k: tab },
-        tab === 'games' ? h(GamesTab, { data: view, M, feed, note })
-        : tab === 'bets' ? h(BetsTab, { data: nextView, M: next, results, prev, futs })
+        tab === 'games' ? h(GamesTab, { data: view, M, feed, note, results, prev, futs })
         : tab === 'pools' ? h(PoolsTab, { data: view, M, results })
         : tab === 'picks' ? h(PicksTab, { data: nextView, M: next })
         : h(ResultsTab, { data: nextView, results, prev })),
