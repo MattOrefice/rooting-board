@@ -134,8 +134,9 @@ payout, and the bet ID as `ref`). Never invent a payout.
 - A future's leg is `{kind: "future", team: "LAC", desc: "Super Bowl", status: "open"}`; `desc` can also be a
   conference ("NFC") or a division ("NFC South"). The page reads ESPN's standings and counts a clinched division as
   won (full payout) and an eliminated team as lost ($0). When that happens, set the leg's `status` to match, with a
-  `note` giving the date, so it holds without the feed. Leave the bet itself `open` until the book settles it; then
-  move it to `results.json` under the week it settled.
+  `note` giving the date, so it holds without the feed. Leave the bet itself `open` until the book pays or closes it;
+  then move it to `results.json` under the week that decided it, with `kind: "Future"` and a leg like
+  `{t: "Panthers NFC South", g: "", r: "won", v: "clinched Dec 20"}`.
 - A bet from a week that's already archived goes in `results.json` under its week, settled, like the bets
   already there: `{id, book, placed: "M/D", desc, stake, toPay, status: won|lost|void, net, legs: [{t, g, r, v}],
   ref}`, plus `st` (PA or NY) for FanDuel and `bonus: true` for a bonus bet. A leg's `r` is won, lost, void, or
