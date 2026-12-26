@@ -180,6 +180,8 @@ i.won{color:var(--good)}i.lost{color:var(--bad)}i.void{color:var(--dim)}
 .cols.idle{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);grid-template-rows:auto 1fr;grid-template-areas:"main recent" "main rail";row-gap:0}
 .idle .recent{grid-area:recent;margin-bottom:22px}.idle .main{grid-area:main}.idle .rail{grid-area:rail}
 .recent .sec{margin-top:0}
+.cols.solo{grid-template-rows:auto 1fr;grid-template-areas:"main rail" "low rail";row-gap:0}
+.solo .main{grid-area:main}.solo .rail{grid-area:rail}.solo .low{grid-area:low;min-width:0}
 .tiles{display:flex;gap:14px;align-items:flex-start}
 .tiles>div{flex:1 1 0;min-width:0;display:grid;gap:14px}
 .rail{min-width:0}
@@ -219,7 +221,7 @@ i.won{color:var(--good)}i.lost{color:var(--bad)}i.void{color:var(--dim)}
 /* futures */
 .fu{display:flex;align-items:center;gap:10px;width:100%;padding:9px 0;font-size:14px}
 .fu-n{flex:1;min-width:0}
-.fu-n .hint{display:block}
+.fu-n .hint{display:block}.fu-n .hint.ok{color:var(--good)}
 .fu-w{text-align:right;display:flex;flex-direction:column;min-width:64px;font-size:14px}
 .fu-w .ok,.fu-w .bad,.fu-w .muted{font-size:12.5px}
 .fu.sub{padding:6px 0 6px 32px}
@@ -233,7 +235,8 @@ table{border-collapse:collapse;width:100%}
 .stand tbody tr:last-child td{border-bottom:0}
 .stand tr.me td:first-child,.season tr.me td:first-child{font-weight:700}
 .stand tr.me td{color:var(--text)}
-.rk{display:inline-block;width:20px;color:var(--dim);font-weight:400}
+.stand td.who{padding-left:20px;text-indent:-20px}
+.rk{display:inline-block;width:20px;text-indent:0;color:var(--dim);font-weight:400}
 .wp{display:inline-block;width:44px;height:5px;border-radius:3px;background:var(--panel3);margin-right:8px;vertical-align:2px;overflow:hidden}
 .wp i{display:block;height:100%;background:var(--flag)}
 .pgrid{margin:14px 0 10px}
@@ -287,7 +290,7 @@ button.wk:hover .wk-n{color:var(--flag)}
 
 @media (min-width:1500px){.cols{grid-template-columns:minmax(0,1fr) 420px}}
 @media (min-width:900px){.stack.two{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
-@media (max-width:899px){.cols,.cols.idle{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-template-areas:none;gap:0}.idle .recent,.idle .main,.idle .rail{grid-area:auto}.desk{display:none}.rail{margin-top:24px}}
+@media (max-width:899px){.cols,.cols.idle,.cols.solo{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-template-areas:none;gap:0}.idle .recent,.idle .main,.idle .rail,.solo .main,.solo .rail,.solo .low{grid-area:auto}.desk{display:none}.rail{margin-top:24px}}
 @media (max-width:640px){
 .wrap,.wrap.wide{padding:10px 12px calc(78px + env(safe-area-inset-bottom))}
 .top{border:0;margin-bottom:10px;gap:10px;justify-content:space-between}
@@ -871,9 +874,11 @@ function invNorm(p) {
 //     for him, moved for the score (teams that trail throw more) and, for passing, a little for his pace.
 //  4. Legs in one game are priced together, using how those stats really move with each other and with the score.
 // The shapes were fitted on Dec 25, 2026 to the season's 225 finished games: 41,000 plays and 9,000 closing player lines. Replaying
-// those games from eight points between the end of the first quarter and the last minute (with ESPN's win chance as the only live
-// market), the log loss against the old formulas: totals 0.438 (was 0.502), covers 0.410 (0.424), receiving yards 0.465 (0.582),
-// rushing yards 0.422 (0.466), pass attempts 0.285 (0.358). Lower is better. Same-game pairs landed within a few points of the model.
+// those games with ESPN's win chance as the only live market, the log loss against the old formulas (lower is better):
+//   from eight points between the end of the first quarter and the last minute: totals 0.438 (was 0.502), covers 0.410 (0.424)
+//   from halftime, 15:00 and 5:00 left, at and around each player's closing number: receiving yards 0.465 (0.582), rushing yards
+//   0.422 (0.466), pass attempts 0.285 (0.358)
+// Ten kinds of same-game combinations all hit closer to the joint price than to the legs multiplied out.
 const MARGIN_SD = 12.6; // how far final margins land from the line
 const interp = (T, x) => { if (x >= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (x >= T[i][0]) { const a = T[i - 1], b = T[i]; return b[1] + (a[1] - b[1]) * (x - b[0]) / (a[0] - b[0]); } return T[T.length - 1][1]; };
 const hash32 = (s) => { let v = 2166136261; for (let i = 0; i < s.length; i++) v = Math.imul(v ^ s.charCodeAt(i), 16777619) >>> 0; return v; };
@@ -1605,7 +1610,7 @@ function verdictOf(a) {
   return m ? { title: 'Lean ' + m.team, sub: m.fan ? 'your team' : m.what + ' future', pcls: 'plate.outline', pstyle: { borderColor: teamColor(m.team), color: 'var(--text)' }, team: m.team, soft: true } : { title: 'Nothing riding', pcls: 'plate.dead', pstyle: null };
 }
 
-// ---------- futures: today's prices from ESPN (DraftKings' board), so open futures are valued at the current market ----------
+// ---------- futures: today's prices from ESPN (DraftKings' board), and the standings for the ones already decided ----------
 const cap1 = (s) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
 // ESPN's market names ("Pro Football (N) South Division - Winner") to the board's ("NFC South")
 function futMarketKey(name) {
@@ -1618,7 +1623,7 @@ function futMarketKey(name) {
   if (/most games/i.test(n)) return 'Most wins';
   return null;
 }
-async function fetchFutures(season) {
+async function fetchPrices(season) {
   try {
     const r = await fetch('https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/' + season + '/futures?lang=en&region=us&limit=100', { cache: 'no-store' });
     if (!r.ok) return null;
@@ -1630,14 +1635,32 @@ async function fetchFutures(season) {
       f.books.forEach((b) => { const m = ((b.team && b.team.$ref) || '').match(/teams\/(\d+)/), t = m && ESPN_TEAM[m[1]], v = parseInt(String(b.value).replace('\u2212', '-'), 10); if (t && v) odds[t] = v; });
       const teams = Object.keys(odds);
       if (teams.length < 2) return;
-      // strip the book's margin: scale every team's implied chance so the market adds up to 100%
-      const imp = {}; let sum = 0;
-      teams.forEach((t) => { imp[t] = 1 / decOdds(odds[t]); sum += imp[t]; });
-      const p = {}; teams.forEach((t) => { p[t] = imp[t] / sum; });
+      // take the book's margin out so the market adds up to 100%, more of it from the longshots, where books put it
+      const imp = teams.map((t) => 1 / decOdds(odds[t])), total = (k) => imp.reduce((s, x) => s + Math.pow(x, k), 0), p = {};
+      let lo = 0.5, hi = 4;
+      for (let i = 0; i < 40; i++) { const k = (lo + hi) / 2; if (total(k) > 1) lo = k; else hi = k; }
+      teams.forEach((t, i) => { p[t] = Math.pow(imp[i], (lo + hi) / 2); });
       mk[key] = { odds, p, book: (f.provider && f.provider.name) || 'the market' };
     });
-    return Object.keys(mk).length ? { at: Date.now(), mk } : null;
+    return Object.keys(mk).length ? mk : null;
   } catch (e) { return null; }
+}
+// who has clinched and who is out, from ESPN's standings: { CAR: { div: 'NFC South', f: 'z' } }. z or * has the division, e is out.
+async function fetchClinched(season) {
+  try {
+    const r = await fetch('https://site.api.espn.com/apis/v2/sports/football/nfl/standings?level=3&seasontype=2&season=' + season, { cache: 'no-store' });
+    if (!r.ok) return null;
+    const j = await r.json(), out = {};
+    (j.children || []).forEach((c) => (c.children || []).forEach((d) => ((d.standings || {}).entries || []).forEach((e) => {
+      const a = uc(e.team && e.team.abbreviation), s = (e.stats || []).find((x) => x.name === 'clincher');
+      if (a) out[ESPN_ABBR[a] || a] = { div: d.name, f: s ? String(s.displayValue || '').trim().toLowerCase() : '' };
+    })));
+    return Object.keys(out).length ? out : null;
+  } catch (e) { return null; }
+}
+async function fetchFutures(season) {
+  const [mk, clinched] = await Promise.all([fetchPrices(season), fetchClinched(season)]);
+  return mk || clinched ? { at: Date.now(), mk: mk || {}, clinched: clinched || {} } : null;
 }
 // "Super Bowl", "NFC South", "AFC" ... from a future leg's description
 function futKeyOf(desc) {
@@ -1648,9 +1671,19 @@ function futKeyOf(desc) {
   if (/most (regular[- ]season )?wins/i.test(d)) return 'Most wins';
   return null;
 }
-// today's no-margin chance and price for one future leg, or null when the market or team isn't listed
+// 'won' or 'lost' once a future is decided: marked by hand, a division clinched by its team or another, or its team eliminated
+function futDone(l, futs) {
+  if (l.status === 'won' || l.status === 'lost') return l.status;
+  const all = (futs && futs.clinched) || {}, t = uc(l.team), c = all[t], key = futKeyOf(l.desc), has = (x) => all[x].div === key && /[z*]/.test(all[x].f);
+  if (!c || !key || key === 'Most wins') return null;
+  return c.f === 'e' ? 'lost' : has(t) ? 'won' : Object.keys(all).some(has) ? 'lost' : null;
+}
+// today's no-margin chance and price for one future leg, or null when it's still open and the market or team isn't listed
 function futNow(l, futs) {
-  if (!futs || !l || l.kind !== 'future') return null;
+  if (!l || l.kind !== 'future') return null;
+  const done = futDone(l, futs);
+  if (done) return { done, p: done === 'won' ? 1 : 0 };
+  if (!futs) return null;
   const M = futs.mk[futKeyOf(l.desc)], t = uc(l.team);
   if (!M || M.p[t] == null) return null;
   return { p: M.p[t], odds: M.odds[t], book: M.book };
@@ -1658,16 +1691,10 @@ function futNow(l, futs) {
 // what an all-futures bet is worth at today's prices; null when any leg can't be priced
 function futFair(b, futs) {
   const legs = b.legs || [];
-  if (!futs || !legs.length || !legs.every((l) => l.kind === 'future')) return null;
-  let p = 1;
-  for (const l of legs) {
-    if (l.status === 'won') continue;
-    if (l.status === 'lost') return 0;
-    const fn = futNow(l, futs);
-    if (!fn) return null;
-    p *= fn.p;
-  }
-  return (Number(b.toPay) || 0) * p;
+  if (!legs.length || !legs.every((l) => l.kind === 'future')) return null;
+  const now = legs.map((l) => futNow(l, futs));
+  if (now.some((n) => n && n.done === 'lost')) return 0;
+  return now.every(Boolean) ? now.reduce((p, n) => p * n.p, Number(b.toPay) || 0) : null;
 }
 const fmtAm = (a) => (a > 0 ? '+' + a : MINUS + Math.abs(a));
 const pctText = (p) => (p >= 0.995 ? '99%+' : p < 0.005 ? 'under 1%' : p < 0.1 ? (Math.round(p * 1000) / 10) + '%' : Math.round(p * 100) + '%');
@@ -1856,9 +1883,9 @@ function feedDiff(M, was, now) {
     const score = g.away + ' ' + c[0] + '\u2013' + c[1] + ' ' + g.home;
     if (c[0] !== p[0] || c[1] !== p[1]) {
       const da = c[0] - p[0], dh = c[1] - p[1], pts = Math.max(da, dh), one = (da === 0 || dh === 0) && pts > 0, team = da > dh ? g.away : g.home;
-      const what = !one ? '' : pts >= 6 && pts <= 8 ? 'TD' : pts === 3 ? 'FG' : pts === 2 ? '2 pts' : pts === 1 ? 'PAT' : pts > 0 ? '+' + pts : '';
-      if (what && c[2] === 'live') flash[id] = { t, text: team + ' ' + what };
-      if (c[2] !== 'final') out.push({ t, k: 3, text: (what ? team + ' ' + what + '. ' : '') + score + (g.clock ? ', ' + g.clock : ''), ev: c[3] - p[3] });
+      const what = !one ? '' : pts >= 6 && pts <= 8 ? 'TD' : pts === 3 ? 'FG' : pts === 2 ? '2 pts' : pts === 1 ? 'PAT' : pts > 0 ? '+' + pts : '', text = score + (g.clock ? ', ' + g.clock : ''), extra = one && pts <= 2;
+      if (what && !extra && c[2] === 'live') flash[id] = { t, text: team + ' ' + what };
+      if (c[2] !== 'final') out.push({ t, k: 3, id, team, td: what === 'TD', extra, text: (what ? team + ' ' + what + '. ' : '') + text, score: text, ev: c[3] - p[3] });
     }
     if (p[2] !== 'final' && c[2] === 'final') out.push({ t, k: 1, text: 'Final: ' + score });
   });
@@ -1877,7 +1904,9 @@ function useFeed(M, ready) {
     try { cur = feedState(M); } catch (e) { return; }
     setSt((S) => {
       const same = S.last && S.last.week === cur.week && Date.now() - S.last.t < 40 * 3600000, d = same ? feedDiff(M, S.last, cur) : { out: [], flash: {} };
-      const items = d.out.concat(S.items).slice(0, 40);
+      // the kick after a touchdown updates the touchdown's line instead of adding its own
+      const old = S.items.slice(), fresh = d.out.filter((e) => { const i = e.extra ? old.findIndex((x) => x.id === e.id && x.k === 3) : -1; if (i < 0 || !old[i].td || old[i].team !== e.team || e.t - old[i].t > 400000) return true; old[i] = Object.assign({}, old[i], { text: e.team + ' TD. ' + e.score, ev: (old[i].ev || 0) + e.ev }); return false; });
+      const items = fresh.concat(old).slice(0, 40);
       try { localStorage.setItem(FEED_KEY, JSON.stringify({ day: dayKey(), items, last: cur })); } catch (e) { /* storage unavailable */ }
       return { items, last: cur, flash: Object.assign({}, S.flash, d.flash) };
     });
@@ -1921,7 +1950,7 @@ function UpRow({ a, onOpen }) {
     h('span.nx-s', null, xs.map((i) => i.who + ' ' + i.short).concat(n ? [plural(n, 'bet')] : []).join(' \u00b7 ') || lineText(g)),
     a.sw && a.sw[0].v - a.sw[1].v >= 1 ? h('span.nx-d.tnum', { title: a.sw[0].label + ' / ' + a.sw[1].label }, h('span.ok', null, evText(a.sw[0].v)), ' ', h('span.bad', null, evText(a.sw[1].v))) : h('span.nx-d.dim', null, lineText(g)));
 }
-function strip(data, M, futs) {
+function strip(data, M) {
   const T = (data.bets || []).filter((b) => (b.legs || []).some((l) => l.kind === 'game' && M.byId[l.game])).map(M.ticket), open = T.filter((x) => x.st === 'open'), done = T.filter((x) => x.st !== 'open'), worth = open.reduce((t, x) => t + (x.worth || 0), 0), net = done.reduce((t, x) => t + x.net, 0);
   const cells = [Stat(open.length ? bigCash(worth) : 'None', open.length ? plural(open.length, 'open bet') : 'open bets', 'w'), Stat(done.length ? Signed(net, bigS) : '\u2013', 'this week', 'n')];
   ['spread', 'pickem'].forEach((w) => { const P = M.pool(w); if (P.me < 0 || !P.players.length) return; const ppw = Number((data.leagues[w] || {}).ptsPerWin) || 1, mine = P.pts[data.me[w]] * ppw, top = Math.max(...P.players.filter((_, j) => j !== P.me).map((p) => P.pts[p] * ppw)); cells.push(Stat(winPct(P.win[P.me]), 'to win ' + (w === 'spread' ? 'CBS' : 'ESPN') + ', ' + (mine > top ? 'up ' + (mine - top) : mine < top ? 'down ' + (top - mine) : 'tied'), w)); });
@@ -1944,6 +1973,8 @@ function GamesTab({ data, M, feed, note, onBets }) {
   const slots = []; next.forEach((a) => { const s = slots[slots.length - 1]; if (s && kickAt(s[0].g) === kickAt(a.g)) s.push(a); else slots.push([a]); });
   // nothing on: the next kickoff shows in full when it's a game or two
   const first = !live.length && slots.length && slots[0].length <= 2 ? slots[0].map((a) => a.g.id) : [], isOpen = (id) => (openId[id] != null ? openId[id] : first.indexOf(id) >= 0), flip = (id, v) => setOpenId(Object.assign({}, openId, { [id]: v }));
+  // a game or two on: what has happened sits under the tiles and what's next beside them, so neither side runs long
+  const solo = live.length > 0 && hot.length <= 2 && slots.length > 0;
   const showFin = allFin != null ? allFin : !live.length || fin.length <= 3, tot = live.reduce((t, a) => t + a.mv, 0);
   const rec = (list, k) => { let w = 0, l = 0; list.forEach((a) => a.items.forEach((i) => { if (i.key === k) { if (i.res === true) w++; else if (i.res === false) l++; } })); return w + l ? w + '\u2013' + l : ''; };
   const full = () => { if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); setAwake(false); } else { document.documentElement.requestFullscreen().catch(() => {}); setAwake(true); } };
@@ -1957,19 +1988,20 @@ function GamesTab({ data, M, feed, note, onBets }) {
     live.length ? h('div.sec.sec-live', null, h('h2', null, 'Live'), live.length > 1 && Math.abs(tot) >= 0.5 ? h('span.muted', null, Signed(tot, evText), ' since kickoff') : null,
       h('span.sec-r', null, h(RZWatchCtl, { n: live.length }), canFull ? h('button.btn.sm.desk', { onClick: full, title: 'Fill the screen and keep it awake' }, 'Full screen') : null, canWake && !canFull ? h('button.btn.sm' + (awake ? '.primary' : ''), { onClick: () => setAwake(!awake), 'aria-pressed': awake ? 'true' : 'false' }, awake ? 'Staying awake' : 'Keep screen on') : null)) : null,
     h(RZWatchStrip, { M }),
-    h('div.cols' + (live.length ? '' : '.idle'), null,
+    h('div.cols' + (solo ? '.solo' : live.length ? '' : '.idle'), null,
       recent.length ? h('div.recent', null, finBox(recent, 'Just finished', 'r')) : null,
       h('div.main', null,
         hot.length ? h(Columns, { min: 350, items: hot.map((a) => h(GameTile, { key: a.g.id, a, flash: feed.flash[a.g.id] })) }) : null,
         calm.length ? h('p.calm', null, 'Also on, nothing riding: ' + calm.map((a) => a.g.away + ' ' + a.g.awayScore + '\u2013' + a.g.homeScore + ' ' + a.g.home + (a.g.clock ? ' (' + a.g.clock + ')' : '')).join(', ')) : null,
-        live.length ? null : upNext),
-      h('aside.rail', null, h(Feed, { items: feed.items }), live.length ? upNext : null, finBox(older, recent.length ? 'Earlier' : 'Final', 'f'), h(HowTo))));
+        solo ? h(Feed, { items: feed.items }) : null, live.length ? null : upNext),
+      h('aside.rail', null, solo ? null : h(Feed, { items: feed.items }), live.length ? upNext : null, solo ? null : finBox(older, recent.length ? 'Earlier' : 'Final', 'f'), solo ? null : h(HowTo)),
+      solo ? h('div.low', null, finBox(older, 'Final', 'f'), h(HowTo)) : null));
 }
 
 // ---------- bets ----------
 // a future at today's DraftKings price; without one, at the price you got less the book's cut
 function futureView(b, futs, W) {
-  const L = b.legs || [], now = L.length === 1 ? futNow(L[0], futs) : null, f = futFair(b, futs), dead = L.some((l) => l.status === 'lost');
+  const L = b.legs || [], now = L.length === 1 ? futNow(L[0], futs) : null, f = futFair(b, futs), dead = L.some((l) => l.kind === 'future' && futDone(l, futs) === 'lost');
   return { b, dead, now, worth: dead ? 0 : f != null ? f : (Number(b.toPay) || 0) * betProb(b, W), priced: f != null, cost: b.bonus ? 0 : Number(b.stake) || 0 };
 }
 function BetsTab({ data, M, results, prev, futs }) {
@@ -1997,7 +2029,7 @@ function BetsTab({ data, M, results, prev, futs }) {
     alive.length || dead.length ? h('section', null, h('div.sec', null, h('h2', null, 'Futures'), src ? h('span.muted', null, 'at today\u2019s ' + src.book + ' prices') : null),
       h('div.list', null, groups.map((G) => { const w = sum(G.fs, (f) => f.worth), c = sum(G.fs, (f) => f.cost), pay = sum(G.fs, (f) => Number(f.b.toPay) || 0), n = G.fs[0].now, many = G.fs.length > 1; return h('div', { key: G.k },
         h(many ? 'button.fu' : 'div.fu', many ? { onClick: () => setOpenF(Object.assign({}, openF, { [G.k]: !openF[G.k] })), 'aria-expanded': openF[G.k] ? 'true' : 'false' } : null,
-          h(Logo, { t: (G.fs[0].b.legs[0] || {}).team, size: 22 }), h('span.fu-n', null, h('b', null, G.k), h('span.hint', null, (n ? fmtAm(n.odds) + ', ' + pctText(n.p) + ' to win' : 'at the price you got') + (many ? ', ' + G.fs.length + ' tickets' : ''))),
+          h(Logo, { t: (G.fs[0].b.legs[0] || {}).team, size: 22 }), h('span.fu-n', null, h('b', null, G.k), h('span.hint' + (n && n.done ? '.ok' : ''), null, (n && n.done ? 'Won. Tell me when it pays' : n ? fmtAm(n.odds) + ', ' + pctText(n.p) + ' to win' : 'at the price you got') + (many ? ', ' + G.fs.length + ' tickets' : ''))),
           h('span.fu-p.tnum.hint', null, cash(sum(G.fs, (f) => Number(f.b.stake) || 0)) + ARROW + cash(pay)), h('span.fu-w.tnum', null, h('b', null, cash(w)), Signed(w - c, evText))),
         many && openF[G.k] ? G.fs.map((f) => h('div.fu.sub', { key: f.b.id }, h(Book, { b: f.b.book }), h('span.fu-n.hint', null, f.b.desc + (f.b.placed ? ', ' + f.b.placed : '')), h('span.tnum.hint', null, cash(f.b.stake) + ARROW + cash(f.b.toPay)))) : null); })),
       dead.length ? h('p.hint', null, 'Out: ' + [...new Set(dead.map(futKey))].join(', ') + ' (' + plural(dead.length, 'ticket') + ', ' + cash(sum(dead, (f) => f.cost)) + ' cash). They settle after the season.') : null) : null));
@@ -2015,7 +2047,7 @@ function PoolPanel({ data, M, which, results }) {
   return h('section.panel', null,
     h('div.sec', null, h('h2', null, L.name), h('span.muted', null, (isSp ? 'CBS, against the spread' : 'ESPN, straight up') + ', ' + cash(P.pot) + ' to the winner')),
     h('table.stand', null, h('thead', null, h('tr', null, h('th', null, ''), h('th.rt', null, 'Points'), h('th.rt', null, 'Back'), h('th.rt', null, 'Week ' + data.week), h('th.rt', null, 'Wins it'))),
-      h('tbody', null, rows.map((r) => h('tr' + (r.p === me ? '.me' : ''), { key: r.p }, h('td', null, h('span.rk.tnum', null, 1 + rows.filter((x) => x.pts > r.pts).length), r.p === me ? 'You' : r.p), h('td.rt.tnum', null, h('b', null, r.pts)), h('td.rt.tnum.muted', null, top === r.pts ? '\u2013' : top - r.pts), h('td.rt.tnum.muted', null, wl(r.p)), h('td.rt.tnum', null, h('span.wp', null, h('i', { style: { width: Math.max(1, Math.round(100 * r.win)) + '%' } })), winPct(r.win)))))),
+      h('tbody', null, rows.map((r) => h('tr' + (r.p === me ? '.me' : ''), { key: r.p }, h('td.who', null, h('span.rk.tnum', null, 1 + rows.filter((x) => x.pts > r.pts).length), r.p === me ? 'You' : r.p), h('td.rt.tnum', null, h('b', null, r.pts)), h('td.rt.tnum.muted', null, top === r.pts ? '\u2013' : top - r.pts), h('td.rt.tnum.muted', null, wl(r.p)), h('td.rt.tnum', null, h('span.wp', null, h('i', { style: { width: Math.max(1, Math.round(100 * r.win)) + '%' } })), winPct(r.win)))))),
     begun.length ? h('div.pgrid', { style: { '--n': cols.length } }, h('div.pg-r.pg-h', null, h('span', null, 'Week ' + data.week), cols.map((p) => h('span', { key: p }, p === me ? 'You' : short(p)))),
       begun.map((g) => h('div.pg-r', { key: g.id }, h('span.pg-g', null, g.away + ' ' + g.awayScore + '\u2013' + g.homeScore + ' ' + g.home, h('em', null, isSp ? lineText(g) : g.status === 'live' ? g.clock || 'live' : '')), cols.map((p) => { const x = (picks[p] || {})[g.id], r = res(x, g); return h('span.pp' + (!x ? '.none' : r === true ? '.hit' : r === false ? '.miss' : '') + (g.status === 'live' ? '.now' : ''), { key: p }, x || (shownFor(g, which) ? '\u2013' : '?')); })))) : null,
     owed ? h('p.hint', null, plural(owed, 'finished game') + ' not counted yet: everyone\u2019s picks still have to come in.') : null,
